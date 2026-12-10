@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><title>Interstellar</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#05070d;color:#e8ecf4;font:14px/1.35 -apple-system,system-ui,sans-serif;overscroll-behavior:none}
+#app{display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
+#top{padding:6px 10px;background:#0b1020;border-bottom:1px solid #223;font-size:13px;flex:none}#top span{color:#9fb3d9;font-size:12px}
+#view{flex:1;overflow:auto;position:relative;min-height:0}
+canvas.map{display:block;touch-action:none;width:100%;height:100%}
+#tabs{display:flex;flex:none;background:#0b1020;border-top:1px solid #223;padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{flex:1;padding:11px 2px;background:none;border:0;color:#8fa0c4;font-size:13px}#tabs button.on{color:#fff;border-top:2px solid #4fc3f7;margin-top:-1px}
+#sheet{flex:none;max-height:46dvh;overflow:auto;background:#101830;border-top:2px solid #4fc3f7;padding:8px 10px}#sheet.hide{display:none}
+.pr{margin:0 0 6px}.opts{display:flex;flex-direction:column;gap:6px}
+button.opt,button.big,.stack button,.dec button{background:#1b2b52;color:#fff;border:1px solid #35508f;border-radius:9px;padding:10px;font-size:14px;text-align:left;display:flex;align-items:center;gap:8px}
+button.big{justify-content:center;width:100%;margin:8px 0;font-weight:600;background:#2457c5}button.big.alt{background:#2e7d4f}
+button.opt img{height:62px;border-radius:3px;flex:none}
+.ann p{font-size:15px;margin:2px 0 6px}.hand,.end{text-align:center;padding:10px}
+.pad{padding:10px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:center}.chips span,.chips button{background:#16223f;border:1px solid #2c3d6b;border-radius:14px;padding:3px 9px;color:#dfe8ff;font-size:12px}
+.chips.ideo button{border-width:2px;background:#0b1020}.chips.ideo button.on{background:#223a74}
+img.tk{height:30px}img.sh{height:70px}.bp{display:flex;gap:8px;margin:8px 0;background:#0e1630;border-radius:8px;padding:6px}.bpi{max-width:62%;max-height:110px;object-fit:contain}.bp ul{margin:2px 0;padding-left:16px;font-size:12px}.bad{color:#ff6e6e;font-weight:700}
+.mat{position:relative}.matimg{width:100%;display:block;border-radius:6px}.slots{position:absolute;left:3%;right:3%;top:50%;bottom:3%;display:grid;grid-template-columns:1fr 1fr 1fr;gap:3%}
+.slot{display:flex;align-items:center;justify-content:center;gap:2px;overflow:hidden;position:relative}.slot img{max-height:100%;max-width:49%;object-fit:contain}.slot img.pl{max-width:75%}.slot small{position:absolute;bottom:0;left:0;right:0;background:#000a;font-size:9px;text-align:center}.slot i{position:absolute;top:0;left:0;background:#c62828;font-size:9px;padding:0 3px}.busted{color:#ff8a80;font-size:11px;text-align:center}
+.cyrow{display:flex;gap:8px;overflow:auto}.cy{flex:none;width:90px;text-align:center}.cy img{width:90px;border-radius:5px}.cy small{font-size:11px}
+.mk{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.col{display:flex;flex-direction:column;gap:3px;align-items:center;font-size:11px}.col img.mc{width:100%;border-radius:3px}.gap{width:100%;height:80px;border:1px dashed #345}.col small{color:#8fa0c4;font-size:10px}
+.log p{margin:2px 0;font-size:12px}.log i{color:#7f93bd;margin-right:4px}
+#modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:9;padding:14px}#modal.hide{display:none}
+#modal .box{background:#121a33;border:1px solid #35508f;border-radius:12px;padding:12px;max-height:92dvh;overflow:auto;width:100%;max-width:420px;position:relative}
+img.zoom{width:100%;display:block;border-radius:6px}.stack{display:flex;flex-direction:column;gap:8px}.st{display:flex;align-items:center;gap:8px;background:#0e1630;padding:6px;border-radius:8px}.st img{height:90px}.st span{flex:1;font-size:13px}.x{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:17px;border:0;background:#c62828;color:#fff;font-size:18px}
+.setup{padding:20px;max-width:430px;margin:auto}.setup h1{letter-spacing:6px;margin:10px 0 0;text-align:center}.sub{text-align:center;color:#8fa0c4;margin-top:2px}.setup label{display:flex;justify-content:space-between;align-items:center;margin:8px 0}.setup select,.setup input{background:#16223f;color:#fff;border:1px solid #35508f;border-radius:8px;padding:8px;font-size:15px}.ai{background:#0e1630;border-radius:10px;padding:10px;margin-top:14px;font-size:13px}.ai button{background:#1b2b52;color:#fff;border:1px solid #35508f;border-radius:8px;padding:7px;margin:4px 2px}.warn{color:#ffb74d;font-size:12px}
+</style></head><body></body>
+<script>window.ASSETS=__ASSETS__;window.INTERSTELLAR_DATA=__DATA__;window.INTERSTELLAR_CHITS=__CHITS__;</script>
+<script>__JS__</script>
+</html>

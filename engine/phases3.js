@@ -1,0 +1,408 @@
+/* Interstellar — D4 Mantenimiento/Stadium, D5 movimiento, exploración, riesgo de plasma, Dustbug, Wisp. */
+(function (root) {
+'use strict';
+const IS = (typeof require !== 'undefined' && typeof module !== 'undefined') ? (require('./effects.js')) : root.IS;
+const { Game, IDEO_IDS, SHAPES, DATA, FUEL_TRACK } = IS;
+const P = Game.prototype;
+const NM = id => IS.IDEOS.find(i => i.id === id).name;
+const EXIT_NONE = null;
+
+// ---------- Consultas de mapa ----------
+P.nodeType = function (n) { return this.map.nodes[n].type; };
+P.starName = function (n) { return n == null ? null : this.map.nodes[n].name; };
+P.systemOf = function (n) { const nm = this.starName(n); return nm ? DATA.systems[nm] : null; };
+P.hasGoldilocks = function (starNode) { const s = this.systemOf(starNode); if (!s) return false; return (s.slots || []).some(sl => sl.some(w => /^gold/.test(w[0]))) || (s.fixed || []).some(f => f[0] === 'earth'); };
+P.hasGasGiant = function (starNode) { const s = this.systemOf(starNode); if (!s) return false; return (s.slots || []).some(sl => sl.some(w => w[0] === 'icy')) || (s.fixed || []).some(f => f[0] === 'icy'); };
+P.isHazard = function (n) { const s = this.nodeType(n) === 'star' ? this.systemOf(n) : null; return s ? s.hazard : null; };
+P.sunlensStar = function (n) { return this.map.sunlensTarget ? this.map.sunlensTarget[n] : null; };
+P.within = function (from, d) { const out = []; for (const n of this.map.nodes) { if (this.dist(from, n.id, d) <= d) out.push(n.id); } return out; };
+
+// ---------- D4 Mantenimiento ----------
+const COST = {
+  prospect: { fat: 2, skinny: 0 }, dustbug: { skinny: 1 }, wisp: { fat: 3, skinny: 1 }, decant: { fat: 2, skinny: 1 },
+  ignition: { fat: 2, skinny: 1 }, em: { any: 4 },
+};
+P.phaseD4 = function* () {
+  this.ship.ignitedNow = false;
+  this.ship.orbitD4 = this.ship.orbitStar != null && this.ship.speed === 0;   // I3: misiones orbitales solo si empezó el Dozyear en órbita
+  this.ship.zeppelins = false;
+  const cells = [];
+  for (const id of IDEO_IDS) { const a = this.assign[id]; if (!a) continue; if (a.k === 'maint') cells.push({ id, a }); else if (a.k === 'stadium') cells.push({ id, a }); }
+  let rest = cells.slice();
+  // D3b "EASILY MISSED": las tiradas de Goo ya se hicieron en D3 (antes del mantenimiento)
+  while (rest.length) {
+    let c;
+    if (rest.length === 1) c = rest[0];
+    else c = yield this.ask(this.commander, 'maintOrder', 'Comandante: elige qué celda de mantenimiento se resuelve ahora (D4).', rest.map(x => ({ v: x, label: x.a.k === 'stadium' ? `Stadium (${NM(x.id)})` : `${NM(x.id)}: ${x.a.shape} · ${this.cellName(x.a)}` })));
+    rest = rest.filter(x => x !== c);
+    if (!this.assign[c.id] || this.assign[c.id] !== c.a && this.assign[c.id].k !== c.a.k) { continue; }   // el trabajador pudo morir/ser reasignado
+    yield* this.doTask(c.id, c.a);
+  }
+  yield* this.resolveNotices();
+  yield* this.endgameCheck();
+};
+P.cellName = function (a) { const bp = this.ship.bps.find(b => b.shape === a.shape); const c = bp && this.maintCells(bp).find(x => x.id === a.cell); return c ? c.name : a.cell; };
+P.bpOf = function (shape) { return this.ship.bps.find(b => b.shape === shape); };
+P.taskCost = function (task, fat) { const c = COST[task]; if (!c) return 0; if (c.any != null) return c.any; return fat ? (c.fat || 0) : (c.skinny || 0); };
+
+P.doTask = function* (id, a) {
+  if (a.k === 'stadium') { const s = this.stressOf(id); if (s > 1) this.addStress(id, -(s - 1)); yield this.announce(id, `Game Stadium: ${NM(id)} queda con 1 Estrés como máximo.`); return; }
+  const task = a.cell; const bp = a.shape === 'shield' ? null : this.bpOf(a.shape);
+  if (a.shape !== 'shield' && !bp) { yield this.announce(id, 'El Blueprint ya no existe.'); return; }
+  const fat = bp ? bp.fat : false;
+  const cost = this.taskCost(task, fat);
+  const fail = function* (self, why) { yield self.announce(id, `Tarea «${task}» de ${NM(id)} no se puede completar: ${why}.`); };
+  const needDis = (n) => this.canDischarge(n);
+  if (['prospect', 'dustbug', 'wisp', 'decant'].indexOf(task) >= 0 && cost > 0 && !needDis(cost)) { yield* fail(this, 'baterías insuficientes'); return; }
+  const w = this.workerOf(id);
+  switch (task) {
+    case 'ignition': {
+      if (this.ship.fuel < 1 || !this.hasEngine()) { yield* fail(this, 'no hay combustible'); return; }
+      if (!needDis(cost)) { yield* fail(this, 'baterías insuficientes'); return; }
+      this.discharge(cost); this.ship.ignitedNow = true;
+      const opts = [];
+      const dbl = FUEL_TRACK[this.ship.fuel] <= 65 && this.ship.fuel >= 2;
+      const dirs = []; if (this.ship.speed < 4) dirs.push(+1); if (this.ship.speed > 0) dirs.push(-1);
+      // En órbita, encender acelera a velocidad 1 saliendo de órbita (E4a "EASILY MISSED")
+      for (const d of dirs) { opts.push({ v: { d, n: 1 }, label: d > 0 ? 'Acelerar 1 paso (quema 1 de combustible)' : 'Decelerar 1 paso (quema 1 de combustible)' }); if (dbl && ((d > 0 && this.ship.speed + 2 <= 4) || (d < 0 && this.ship.speed - 2 >= 0))) opts.push({ v: { d, n: 2 }, label: (d > 0 ? 'Acelerar 2 pasos' : 'Decelerar 2 pasos') + ' (Doble Delta-V, quema 2)' }); }
+      let r = yield this.ask(this.commander, 'ignition', 'Comandante: decide la ignición del motor.', opts);
+      const pr = yield* this.helmProtest('la ignición del motor');
+      if (pr) r = yield this.ask(this.commander, 'ignition', 'Nuevo Comandante: decide la ignición del motor.', opts);
+      this.burnFuel(r.n); this.setSpeed(this.ship.speed + r.d * r.n); this.ship.decelNow = r.d < 0;
+      if (this.ship.speed > 0) this.ship.orbitStar = null;
+      yield this.announce(null, `Ignición: velocidad ${this.ship.speed}, combustible ${FUEL_TRACK[this.ship.fuel] || 'VACÍO'}.`);
+      yield* this.engineStress();
+      return;
+    }
+    case 'aerogel': { const st = this.ship.orbitStar; if (this.ship.orbitD4 && st != null && this.hasGasGiant(st) && this.domesticatedGooCount() > 0) { this.addFuel(1); yield this.announce(null, 'Zepelines de repostaje (aerogel): +1 paso de combustible.'); } else yield* fail(this, 'se requiere órbita (desde el inicio del Dozyear) de una estrella con gigante gaseoso y ≥1 Goo domesticado'); return; }
+    case 'mhd': { if (fat && !this.ship.ignitedNow) { yield* fail(this, 'el motor no está ignitado'); return; } this.ship.charge = 6; yield this.announce(null, 'Recarga MHD: baterías a 6.'); return; }
+    case 'foam': {
+      if (this.allAugCount(a.shape) < 3) { yield* fail(this, 'se necesitan ≥3 Aumentos de esa forma'); return; }
+      yield* this.slenderize(a.shape, id); return;
+    }
+    case 'dropstone': {
+      const st = this.ship.orbitStar;
+      if (!this.ship.orbitD4 || st == null || !this.hasGoldilocks(st) || !this.ship.ignitedNow || this.ship.fuel < 1) { yield* fail(this, 'se requiere órbita de Goldilocks con motor ignitado gastando 1 de combustible'); return; }
+      this.burnFuel(1); yield* this.addDrop(st); return;
+    }
+    case 'decant': {
+      if (w.kind !== 'avatar') { yield* fail(this, 'solo un Avatar puede decantar'); return; }
+      const emb = this.ideoCyborgs(id).filter(c => c.loc === 'jar');
+      if (!emb.length || !this.bpOf('jars')) { yield* fail(this, 'no hay embriones'); return; }
+      const free = this.mats[id].slots.findIndex(s => !s.busted && !s.cyb); if (free < 0) { yield* fail(this, 'no hay ranura libre'); return; }
+      const pk = emb.length === 1 ? emb[0].id : yield this.ask(id, 'embryo', 'Elige el embrión a decantar:', emb.map(c => ({ v: c.id, label: c.name })));
+      this.discharge(cost); yield* this.bearNewborn(this.cyborgs[pk]); this.cyborgs[pk].orphan = true; return;
+    }
+    case 'jarspod': { if (this.ship.fuel < 2) { yield* fail(this, 'combustible insuficiente'); return; } this.burnFuel(2); yield* this.jarsPod(id); return; }
+    case 'wisp': { this.discharge(cost); this.wisps.push({ ideo: id, pos: this.ship.pos }); yield this.announce(id, `${NM(id)} lanza un Wisp desde la posición de Exodus.`); return; }
+    case 'outbreak': {
+      const c = this.ship.bps.filter(b => !b.goo && this.goo[b.shape].state !== 'domesticated'); if (!c.length) { yield* fail(this, 'no hay Blueprint válido'); return; }
+      const s = yield this.ask(id, 'outbreakShape', 'Elige el Blueprint donde brota el Goo:', c.map(b => ({ v: b.shape, label: b.shape })));
+      yield* this.gooOutbreak(s); return;
+    }
+    case 'prospect': {
+      if (!this.ship.bow.length) { yield* fail(this, 'no hay Nuggets en la proa'); return; }
+      this.discharge(cost); const i = this.ship.bow.length === 1 ? 0 : yield this.ask(id, 'prospect', 'Elige un Nugget de la proa:', this.ship.bow.map((n, k) => ({ v: k, label: 'Nugget ' + (k + 1) + (n.flipped ? ' (' + n.val + ')' : '') })));
+      const n = this.ship.bow.splice(i, 1)[0]; this.mats[id].shadows.nuggets.push(n);
+      yield this.announce(id, `${NM(id)} reclama un Nugget${n.flipped ? ' (' + n.val + ')' : ''}. Lo examina en privado: ${n.val}.`, { private: id });
+      return;
+    }
+    case 'dustbug': {
+      this.discharge(cost);
+      const st = this.ship.orbitStar;
+      if (this.ship.orbitD4 && st != null && this.hasGasGiant(st) && this.domesticatedGooCount() > 0) {   // I3a: zepelines en lugar del efecto normal
+        this.addFuel(1); yield this.announce(null, 'Zepelines de repostaje (Dustbug): +1 paso de combustible y un Escudo.');
+        const avail = IDEO_IDS.filter(i => !this.ship.shields.find(s => s.color === i) && this.mats[i].slots[2].busted && this.mats[i].slots[2].shield);
+        if (avail.length) { const sel = yield this.ask(id, 'addShield', 'Zepelines: ¿qué Escudo añadir a la proa?', avail.map(i => ({ v: i, label: 'Escudo ' + NM(i) }))); this.ship.shields.push({ color: sel }); this.unbustSlot(sel, 2); yield this.announce(sel, `Escudo ${NM(sel)} a la proa.`); }
+        return;
+      }
+      yield* this.moveDustbug(id); return;
+    }
+    case 'jettison': {
+      const sh = this.ship.shields.find(s => s.color === a.color); if (!sh) return;
+      const ok = yield this.askYesNo(a.color, 'jettisonOk', `${NM(id)} quiere descartar el Escudo ${NM(a.color)} de la nave hacia el playmat de ${NM(a.color)}. ¿Permites?`);
+      if (ok) { this.ship.shields = this.ship.shields.filter(s => s !== sh); this.mats[a.color].slots[2].busted = true; this.mats[a.color].slots[2].shield = true; this.noteDryMass(); yield this.announce(null, `El Escudo ${NM(a.color)} vuelve a su playmat.`); }
+      return;
+    }
+    case 'em': { if (!needDis(4)) { yield* fail(this, 'baterías insuficientes'); return; } this.discharge(4); this.ship.emShields = (this.ship.emShields || 0) + 1; yield this.announce(null, 'Escudo EM: +1 a todas las tiradas de riesgo de plasma este Dozyear.'); return; }
+  }
+};
+// Protesta contra una decisión de mando (D4b): cualquier ideología Despierta distinta del Comandante
+P.helmProtest = function* (what) {
+  const cmd = this.commander;
+  for (const i of this.awakeIdeos()) {
+    if (i === cmd) continue;
+    const mar = this.marriedTo(i).find(m => m.ideos.indexOf(cmd) >= 0);
+    if (mar && ['monogamy', 'arranged'].indexOf(this.commanderLaw()) >= 0) continue;
+    const y = yield this.askYesNo(i, 'helmProtest', `${this.ideoName(i)}: ¿protestas contra ${what} del Comandante? (provoca una elección)`);
+    if (y) {
+      if (mar) { this.marriages = this.marriages.filter(m => m !== mar); mar.ideos.forEach(x => this.ideos[x].ringAvailable = true); yield this.announce(null, 'Divorcio automático (protesta contra el Comandante).'); }
+      this.needElection = 'helm'; yield* this.checkElection(); return true;
+    }
+  }
+  return false;
+};
+P.engineStress = function* () {
+  if (Object.values(this.earthData).some(e => e.faceup && e.id === 'ISED02')) return;
+  for (const i of IDEO_IDS) { const c = this.awakeCyborg(i); if (c && !c.newborn) this.addStress(i, 1); }
+  yield this.announce(null, 'Radiación de neutrones: cada ideología Despierta sufre 1 Estrés.');
+};
+
+// ---------- Dustbug ----------
+P.moveDustbug = function* (id) {
+  const near = this.within(this.ship.pos, 4).filter(n => { const t = this.nodeType(n); return t === 'lic' || (t === 'star' && (this.isHazard(n) || (this.hasGoldilocks(n) && !this.isInhabited(n)))); });
+  if (!near.length) { yield this.announce(id, 'No hay destino válido para el Dustbug.'); return; }
+  const dest = yield this.ask(id, 'dustbug', 'Coloca un Dustbug (a ≤4 espacios):', near.map(n => ({ v: n, label: (this.starName(n) || 'LIC') + ' (' + n + ')', node: n })));
+  const bug = this.dustbugs.find(b => b.pos == null) || this.dustbugs[0]; bug.pos = dest;
+  // Panspermia: primer Dustbug en una Goldilocks deshabitada
+  if (this.nodeType(dest) === 'star' && this.hasGoldilocks(dest) && !this.medallions.panspermia) { this.awardMedallion('panspermia', id); yield this.announce(id, `${NM(id)} recibe el Medallón Panspermia.`); }
+  yield this.announce(null, 'Dustbug colocado en ' + (this.starName(dest) || 'una LIC') + '.');
+};
+P.isInhabited = function (n) { return (this.adamEve || []).some(p => p.star === n); };
+P.dustbugAt = function (n) { return this.dustbugs.find(b => b.pos === n); };
+
+// ---------- Exploración (I1) ----------
+P.exploreStar = function* (starNode, opts) {
+  opts = opts || {};
+  const sys = this.systemOf(starNode); if (!sys) return false;
+  if (this.explored[starNode]) return false;
+  const rec = { slots: [], air: null };
+  // Goldilocks: ficha de aire según el color del Goldilocks
+  const gl = (sys.slots || []).flat().find(w => /^gold/.test(w[0]));
+  if (gl) { const pile = gl[0] === 'gold_y' ? this.chitPiles.yellow : this.chitPiles.red; rec.air = pile.shift() || { kind: 'none' }; }
+  let revealed = false;
+  for (const sl of (sys.slots || [])) { const wc = this.chitPiles.water.shift() || { drops: 0, icon: null, glass: null }; rec.slots.push({ water: wc, worlds: sl }); }
+  this.explored[starNode] = rec;
+  yield this.announce(null, `Exploración de ${this.starName(starNode)}: se revelan las fichas de planeta.${this.chitsPlaceholder ? ' (¡Fichas PROVISIONALES!)' : ''}`, { star: starNode });
+  return rec;
+};
+P.snapshotRange = function* (d) {
+  for (const n of this.within(this.ship.pos, d)) if (this.nodeType(n) === 'star') yield* this.exploreStar(n, { noMedal: true });
+};
+// Medallones del Wisp (I2): Explorador Wisp / Galáctico / Detective
+P.wispExplore = function* (w, starNode, atSunlens, sunlensNode) {
+  const rec = starNode != null ? yield* this.exploreStar(starNode) : null;
+  if (rec) {
+    this.awardMedallion('wispExplorer', w.ideo); yield this.announce(w.ideo, `${NM(w.ideo)} recibe el Medallón Explorador (Wisp).`);
+    const det = rec.slots.some(s => s.water.glass && this.glassValid(starNode, s));
+    if (det) { this.awardMedallion('detective', w.ideo); yield this.announce(w.ideo, `${NM(w.ideo)} recibe el Medallón Detective (y puede mirar un Nugget).`); }
+  }
+  if (atSunlens && this.map.sunlensGalaxy && this.map.sunlensGalaxy.indexOf(sunlensNode) >= 0 && !(this.snapshotDone || (this.snapshotDone = {}))[sunlensNode]) { this.snapshotDone[sunlensNode] = true; this.awardMedallion('galacticExplorer', w.ideo); }
+};
+P.glassValid = function (star, slot) { return true; };
+
+// ---------- Hidratación y habitabilidad (I5, I6) ----------
+P.addDrop = function* (starNode) {
+  const rec = this.explored[starNode]; if (!rec) return;
+  this.terra = this.terra || {}; this.terra[starNode] = (this.terra[starNode] || 0);
+  if (this.terra[starNode] >= 2) { yield this.announce(null, 'Máximo 2 gotas de terraformación.'); return; }
+  this.terra[starNode]++; yield this.announce(null, 'Terraformación: +1 gota de hidratación en ' + this.starName(starNode) + '.');
+};
+P.hydration = function (starNode, slotIdx, worldName) {
+  const rec = this.explored[starNode]; if (!rec) return 0;
+  const s = rec.slots[slotIdx]; const extra = /Earth/i.test(worldName || '') ? 1 : 0;   // TODO: gotas extra del mapa (verificar con imagen)
+  return (s.water.drops || 0) + extra + ((this.terra || {})[starNode] || 0);
+};
+P.rightStuff = function () {
+  const goo = this.domesticatedGooCount() + this.pachamamaGoo();
+  const nug = this.allNuggets().filter(n => n.flipped).length;
+  return { goo, nug };
+};
+// Estado de un mundo: {kind:'gold'|'troglo'|'none', habitable, reason}
+P.worldInfo = function (starNode, slotIdx, wi, party) {
+  const rec = this.explored[starNode]; if (!rec) return { kind: 'unknown' };
+  const w = rec.slots[slotIdx].worlds[wi]; const type = w[0]; const water = rec.slots[slotIdx].water;
+  const habF = this.dozyearFlags.habit; const sys = this.systemOf(starNode);
+  if (/^gold/.test(type)) {
+    const air = rec.air || { kind: 'none' };
+    if (air.kind === 'none') return { kind: 'none', habitable: false, reason: 'Sin Goldilocks' };
+    const h = this.hydration(starNode, slotIdx, w[1]);
+    let ok;
+    if (air.kind === 'living') ok = h >= 2; else { const rs = this.rightStuff(); const need = air.need || { goo: 0, nug: 0 }; ok = h >= 2 && rs.goo >= need.goo && rs.nug >= need.nug; }
+    if (habF === 'waterworld' && h >= 3) ok = true;
+    if (habF === 'flare' && sys.hazard === 'flare') ok = true; if (habF === 'debris' && sys.hazard === 'debris') ok = true;
+    return { kind: 'gold', habitable: ok, hydration: h, air, reason: ok ? 'Habitable' : (h < 2 ? 'Desierto (hidratación ' + h + ')' : 'Falta lo necesario (Goo/Nuggets)') };
+  }
+  const need = { icy: 'gas', carbon: 'brown', phoenix: 'white' }[type];
+  const exists = water.icon === need;
+  let ok = exists && !!party;   // party: ¿hay Posthumano/Hermafrodita?
+  if (habF === 'phoenix' && type === 'phoenix' && exists) ok = true; if (habF === 'carbon' && type === 'carbon' && exists) ok = true;
+  if (habF === 'flare' && sys.hazard === 'flare' && exists) ok = true; if (habF === 'debris' && sys.hazard === 'debris' && exists) ok = true;
+  return { kind: 'troglo', exists, habitable: ok, reason: !exists ? 'No existe (pareja de iconos no coincide)' : (ok ? 'Habitable' : 'Necesita Posthumano/Hermafrodita') };
+};
+
+// ---------- D5 Movimiento ----------
+P.phaseD5 = function* () {
+  yield* this.moveRadios();
+  yield* this.moveWisps();
+  yield* this.helmDecisions();
+  yield* this.moveStarship();
+  yield* this.resolveNotices();
+};
+P.moveRadios = function* () {
+  const sol = this.map.sol;
+  for (const id of IDEO_IDS) for (const r of this.radios.filter(x => x.ideo === id)) {
+    // 12 espacios por el camino más corto hacia Sol
+    const path = this.shortestPath(r.pos, sol);
+    const step = Math.min(12, path.length - 1); r.pos = path[step];
+    if (r.pos === sol) {
+      this.radios = this.radios.filter(x => x !== r); this.ideos[id].radioDome = { where: 'jar' };
+      this.awardMedallion('paleBlueDot', id);
+      const ed = this.earthData[id]; if (ed && !ed.faceup && !ed.lost) ed.faceup = true;
+      yield this.announce(id, `¡La señal de ${NM(id)} llega a la Tierra! Medallón Pálido Punto Azul y su Earth Data «${ed ? ed.t : ''}» se revela.`);
+    }
+  }
+};
+P.shortestPath = function (a, b) {
+  const prev = { [a]: null }; let fr = [a];
+  while (fr.length && !(b in prev)) { const nx = []; for (const n of fr) for (const m of this.map.adj[n]) if (!(m in prev)) { prev[m] = n; nx.push(m); } fr = nx; }
+  const p = []; let c = b; while (c != null) { p.unshift(c); c = prev[c]; } return p[0] === a ? p : [a];
+};
+P.moveWisps = function* () {
+  for (const w of this.wisps.slice()) {
+    // hasta 10 espacios; si llega a un Star o Sunlens, una sola exploración. Elegimos destino.
+    const cand = this.within(w.pos, 10).filter(n => { const t = this.nodeType(n); return t === 'star' || t === 'sunlens'; });
+    const opts = [{ v: null, label: 'No explorar (mover y descartar)' }].concat(cand.map(n => ({ v: n, label: this.nodeType(n) === 'star' ? 'Estrella: ' + this.starName(n) : 'Sunlens → ' + (this.starName(this.sunlensStar(n)) || (this.map.sunlensName && this.map.sunlensName[n]) || '?'), node: n })));
+    const d = yield this.ask(w.ideo, 'wispDest', `${NM(w.ideo)}: mueve el Wisp (hasta 10 espacios) y explora.`, opts);
+    if (d != null) {
+      if (this.nodeType(d) === 'star') yield* this.wispExplore(w, d, false);
+      else { const st = this.sunlensStar(d); if (st != null) yield* this.wispExplore(w, st, true, d); else if (this.map.sunlensGalaxy.indexOf(d) >= 0) yield* this.wispExplore(w, null, true, d); }
+    }
+    this.wisps = this.wisps.filter(x => x !== w); this.unassign(w.ideo);
+  }
+};
+P.helmDecisions = function* () {
+  const cmd = this.commander; if (!cmd) { this.ship.ghost = true; return; }
+  // a) Erradicar/Domesticar (alerta) para las peleas de Goo del próximo Dozyear
+  const a = yield this.ask(cmd, 'alert', 'Comandante: alerta para las peleas de Goo (rojo = erradicar, amarillo = domesticar).', [{ v: 'yellow', label: 'Amarilla (domesticar)' }, { v: 'red', label: 'Roja (erradicar)' }]);
+  this.ship.alert = a;
+  // Jettison de Blueprints (descartar voluntariamente) - opcional
+  while (this.ship.bps.length + this.ship.shields.length > 1) {
+    const o = [{ v: null, label: 'No descartar nada' }];
+    for (const s of this.ship.shields) o.push({ v: { sh: s.color }, label: 'Descartar Escudo ' + NM(s.color) });
+    for (const b of this.ship.bps) o.push({ v: { bp: b.shape }, label: 'Descartar Blueprint ' + b.shape });
+    const r = yield this.ask(cmd, 'jettison', 'Comandante: ¿descartas (jettison) algo de la nave para aligerarla?', o);
+    if (!r) break;
+    if (r.sh) yield* this.loseShield(this.ship.shields.find(s => s.color === r.sh), false); else yield* this.loseBlueprint(r.bp, 'jettison');
+    if (!this.ship.bps.length) break;
+  }
+};
+P.moveStarship = function* () {
+  const sh = this.ship; let speed = sh.speed;
+  if (speed === 0) { yield* this.arriveAt(sh.pos); return; }
+  // d) ballistic move, siguiendo el camino; en intersecciones decide el Comandante (no volver atrás)
+  const passed = [];
+  for (let step = 0; step < speed; step++) {
+    let nexts = this.map.adj[sh.pos].filter(n => n !== sh.prev);
+    if (step === 0 && sh.facing != null && nexts.indexOf(sh.facing) >= 0) nexts = [sh.facing];
+    if (!nexts.length) { yield* this.leaveMap(); return; }
+    let nx;
+    if (nexts.length === 1) nx = nexts[0];
+    else nx = yield this.ask(this.commander, 'path', 'Comandante: elige el camino en la intersección.', nexts.map(n => ({ v: n, label: 'Hacia espacio ' + n, node: n })));
+    sh.prev = sh.pos; sh.pos = nx; passed.push(nx);
+  }
+  // Eventos tras completar el movimiento
+  for (const n of passed) { yield* this.onEnterSpace(n, { final: n === sh.pos }); if (this.over) return; }
+  // k) orientación final
+  const fw = this.map.adj[sh.pos].filter(n => n !== sh.prev);
+  if (fw.length > 1) sh.facing = yield this.ask(this.commander, 'facing', 'Comandante: orientación final de Exodus (no puede ser de donde vino).', fw.map(n => ({ v: n, label: 'Hacia ' + n, node: n })));
+  else sh.facing = fw[0] != null ? fw[0] : null;
+  if (!fw.length) yield* this.leaveMap();
+};
+P.leaveMap = function* () {
+  yield this.announce(null, 'Exodus abandona el vecindario local por el borde del mapa.');
+  this.over = { reason: 'exit' };
+};
+P.arriveAt = function* (n) { if (this.nodeType(n) === 'star') { yield* this.exploreStar(n); this.ship.orbitStar = n; } };
+// Eventos de entrada en un espacio (e..j)
+P.onEnterSpace = function* (n, o) {
+  o = o || {};
+  const t = this.nodeType(n); const sh = this.ship;
+  if (t === 'lic') {
+    const bug = this.dustbugAt(n);
+    if (bug) { bug.pos = null; yield this.announce(null, 'Un Dustbug estaba en el LIC: se retira y se niega el efecto.'); }
+    else if (!this.dozyearFlags.noLicErosion || true) {
+      yield this.announce(null, '¡Exodus entra en una LIC (nube de Oort local)! Erosión.');
+      if (this.dozyearFlags.noLicErosion) { const nug = this.addNuggetToBow(); if (nug) yield this.announce(null, 'Be Phase Change Radiators: se crea un Nugget sin erosionar.'); }
+      else { yield* this.erode(1, 'LIC'); const ch = this.dozyearFlags.lic2nuggets; if (ch) { const extra = this.nuggetFromCosmos(); if (extra) this.mats[ch].shadows.nuggets.push(extra); } }
+    }
+  }
+  if (t === 'star') {
+    yield* this.exploreStar(n);
+    const hz = this.isHazard(n);
+    if (hz && !this.dozyearFlags.noFlare && !(hz === 'debris' && this.vacuumCleaner && this.vacuumCleaner())) yield* this.plasmaRoll(hz === 'flare' ? 2 : 3, 'Llamarada/Escombros', { dustbug: !!this.dustbugAt(n) });
+    if (o.final && sh.speed === 0) sh.orbitStar = n;
+  }
+  if (t === 'sunlens' && o.final) {
+    // g) Oort icebraking opcional
+    if (sh.speed > 0 && this.canDischarge(1) && this.hasBatteries()) {
+      const ok = yield this.askYesNo(this.commander, 'icebrake', 'Oort icebraking: ¿descargar baterías 1 paso y decelerar 1 (riesgo de plasma)?');
+      if (ok) { this.discharge(1); this.setSpeed(sh.speed - 1); yield* this.plasmaRoll(4, 'Oort icebraking'); this.mustContinue = true; }
+    }
+  }
+  if (t === 'amat') { const nug = this.ship.bow.concat(...IDEO_IDS.filter(i => i !== this.commander).map(i => this.mats[i].shadows.nuggets)).filter(x => !x.flipped); if (nug.length) { const pk = nug[Math.floor(this.rand() * nug.length)]; yield this.announce(this.commander, `Chorro Amat: el Comandante mira en privado un Nugget: ${pk.val}.`, { private: this.commander }); } }
+  if (t === 'star' && o.final && sh.speed > 0 && this.nodeType(n) === 'star' && this.hasSubstar(n) && this.canDischarge(1) && this.hasBatteries()) {
+    const ok = yield this.askYesNo(this.commander, 'fryby', 'Fryby: ¿descargar baterías 1 paso y sumergirte en la Substar para decelerar 1 (riesgo de plasma)?');
+    if (ok) { this.discharge(1); this.setSpeed(sh.speed - 1); yield* this.plasmaRoll(5, 'Fryby'); }
+  }
+  if (t === 'star' && o.final && sh.speed === 0) { sh.orbitStar = n; yield this.announce(null, 'Exodus entra en órbita de ' + this.starName(n) + '.'); }
+};
+P.hasSubstar = function (n) { const s = this.systemOf(n); if (!s) return false; return (s.slots || []).some(sl => sl.some(w => ['icy', 'carbon', 'phoenix'].indexOf(w[0]) >= 0)); };
+
+// ---------- Tabla de Riesgo de Plasma (H6) ----------
+const PLASMA = P._PLASMA = {
+  1: { 1: 'C3', 2: 'C4' },                                 // pod relativista
+  2: { 1: 'C1', 2: 'C3', 3: 'C4', 4: 'C5' },              // llamarada
+  3: { 1: 'C0', 2: 'C1' },                                  // disco de escombros
+  4: { 1: 'C0', 2: 'C2', 3: 'C3', 4: 'C4', 5: 'C5' },     // Oort icebraking
+  5: { 1: 'C1', 2: 'C2', 3: 'C4', 4: 'C5', 5: 'C5' },     // fryby
+};
+P.plasmaColumn = function (row, eff) { return PLASMA[row][Math.min(eff, 6)] || null; };
+P.plasmaRoll = function* (row, why, o) {
+  o = o || {};
+  const rolls = this.ship.ghost ? 2 : 1;
+  const mod = (o.dustbug ? 1 : 0) + (this.ship.emShields || 0) + (this.ship.fieldBubble || 0) + (this.dozyearFlags.podBonus && row === 1 ? this.dozyearFlags.podBonus : 0) + (this.hannoMod ? this.hannoMod() : 0);
+  const results = [];
+  for (let k = 0; k < rolls; k++) {
+    const d = this.d6(); const eff = d + mod; const col = PLASMA[row][Math.min(eff, 6)] || null;
+    yield this.announce(null, `Riesgo de plasma (${why}): dado ${d}${mod ? ' +' + mod : ''} → ${col || 'a salvo'}.`);
+    if (col) results.push(col);
+  }
+  for (const col of results) yield* this.plasmaEffect(col, o);
+  return results.length > 0;
+};
+P.plasmaEffect = function* (col, o) {
+  const landing = o && o.landing;
+  const erode = col === 'C0' ? 2 : col === 'C2' ? 1 : 0;
+  if (col === 'C1') {
+    // Rayo: Blueprint aleatorio perdido y Nugget a proa (se aplica tras otros resultados)
+  }
+  if (landing) {
+    // En tirada de pod solo afecta a la partida de aterrizaje
+    for (const c of landing.cybs.slice()) {
+      if (col === 'C3' && this.rand() < 0.5 && false) {}
+    }
+    if (col === 'C3') { const v = landing.cybs.filter(c => c.alive !== false); if (v.length) { const k = v[Math.floor(this.rand() * v.length)]; k.alive = false; yield this.announce(null, `Roca: ${k.name} muere en el aterrizaje.`); } }
+    if (col === 'C4') for (const c of landing.cybs) if (c.age >= 5 && c.alive !== false) { c.alive = false; yield this.announce(null, `${c.name} (mayor) muere.`); }
+    return;
+  }
+  if (erode) yield* this.erode(erode, 'plasma');
+  if (col === 'C1') { const b = this.ship.bps.concat(this.ship.shields.map(s => ({ shield: s }))); if (b.length) { const x = b[Math.floor(this.rand() * b.length)]; if (x.shield) yield* this.loseShield(x.shield, true); else yield* this.loseBlueprint(x.shape, 'lightning'); const nug = this.addNuggetToBow(); } }
+  if (['C0', 'C1', 'C2', 'C5'].indexOf(col) >= 0) yield* this.neutrons();
+  if (col === 'C0' || col === 'C2') yield* this.killAllAwake();
+  if (col === 'C1') { yield* this.rock(); yield* this.killAllAsleep(); }
+  if (col === 'C3') { yield* this.rock(); yield* this.killAllAsleep(); }
+  if (col === 'C4') yield* this.killAllOld();
+};
+P.neutrons = function* () {
+  let n = 0;
+  for (const id of IDEO_IDS) for (const w of this.wcsOnMat(id)) if (w.neutron) { yield* this.discardWorkcell(w, false, 'sensible a neutrones'); n++; }
+  if (n) yield this.announce(null, `Neutrones: ${n} Workcell(s) sensibles se descartan.`);
+};
+P.rock = function* () { const aw = this.liveCybs().filter(c => c.loc === 'slot'); if (!aw.length) return; const c = aw[Math.floor(this.rand() * aw.length)]; yield* this.killCyborg(c, 'meteorito'); };
+P.killAllAwake = function* () { for (const c of this.liveCybs().filter(c => c.loc === 'slot')) yield* this.killCyborg(c, 'plasma'); };
+P.killAllAsleep = function* () { for (const c of Object.values(this.cyborgs)) if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); } yield this.announce(null, 'Los durmientes en las Jars mueren.'); };
+P.killAllOld = function* () { for (const c of this.liveCybs().filter(c => c.age >= 5 && (c.loc === 'slot' || c.loc === 'jar'))) { if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); } else yield* this.killCyborg(c, 'plasma (mayor)'); } };
+
+if (typeof module !== 'undefined' && module.exports) module.exports = IS;
+})(typeof self !== 'undefined' ? self : this);
