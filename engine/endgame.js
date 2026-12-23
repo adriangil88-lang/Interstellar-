@@ -123,8 +123,15 @@ P.humansLeft = function () { return this.liveCybs().filter(c => c.loc === 'slot'
 P.endgameCheck = function* () {
   const sh = this.ship;
   if (!this.humansLeft().length) { this.over = { reason: 'extinct' }; yield this.announce(null, 'No quedan humanos: misión fallida (sin puntuación).'); return; }
+  if (sh.offMap) { this.over = { reason: 'exit' }; yield this.announce(null, 'Exodus está fuera del mapa: la partida termina con el conteo de PV (D5h).'); return; }
+  // J1d: «Si el Comandante quiere entrar en la órbita del Sol, la Tierra enviará remolcadores para frenar la nave si va demasiado rápido»
+  if (sh.speed > 0 && sh.pos === this.map.sol && this.dozyear > 1 && sh.leftSol) {
+    const r = yield this.ask(this.commander, 'solOrbit', 'Exodus está en Sol con velocidad > 0. ¿Entrar en la órbita del Sol? La Tierra enviará remolcadores para frenar la nave (sin combustible).', [{ v: true, label: 'Sí: remolcadores, velocidad 0 y fin de la partida' }, { v: false, label: 'No: seguir en movimiento' }]);
+    if (r) { this.setSpeed(0); sh.decelNow = true; yield this.announce(null, 'Remolcadores de la Tierra frenan a Exodus hasta velocidad 0 en la órbita de Sol.'); }
+  }
   if (sh.speed === 0 && sh.pos === this.map.sol && this.dozyear > 1 && sh.leftSol) {
-    if (this.posthuman) { yield this.announce(null, 'Guerra Posthumana: la Tierra ataca a Exodus (Tabla de Riesgo de Plasma, fila 5) por llevar un Posthumano.'); yield* this.plasmaRoll(5, 'Guerra Posthumana'); if (!this.humansLeft().length) { this.over = { reason: 'extinct' }; return; } }
+    const phAboard = this.posthuman && this.cyborgs.posthuman && (this.cyborgs.posthuman.loc === 'slot' || this.cyborgs.posthuman.loc === 'jar');   // J1d: «si hay Posthumanos a bordo» (no los ya aterrizados)
+    if (phAboard) { yield this.announce(null, 'Guerra Posthumana: la Tierra ataca a Exodus (Tabla de Riesgo de Plasma, fila 5) por llevar un Posthumano.'); yield* this.plasmaRoll(5, 'Guerra Posthumana'); if (!this.humansLeft().length) { this.over = { reason: 'extinct' }; return; } }
     this.over = { reason: 'sol' }; yield this.announce(null, 'Exodus regresa a la órbita de Sol: la partida termina.'); return; }
   if (sh.pos !== this.map.sol) sh.leftSol = true;
   if (sh.speed === 0 && sh.orbitStar != null && this.nodeType(sh.orbitStar) === 'star') {

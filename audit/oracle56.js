@@ -61,7 +61,7 @@ for (let k = 0; k < N; k++) {
       if (!female || !arrived) { chk('J2-sin-hembra-o-sin-llegada-no-hay-victoria', R.outcome === 'failure', JSON.stringify(R).slice(0, 100)); return; }
       let tier = 'majorLoss';
       if (total >= 161 && worlds >= 2 && flipped >= 2) tier = 'major'; else if (total >= 141 && worlds >= 2 && flipped >= 1) tier = 'victory'; else if (total >= 101 && worlds >= 1) tier = 'breakeven'; else if (total >= 60 && worlds >= 1) tier = 'minorLoss';
-      tiers[tier] = (tiers[tier] || 0) + 1; (global.ST = global.ST || []).push([total, worlds, flipped]);
+      tiers[tier] = (tiers[tier] || 0) + 1;
       chk('J2-nivel-cooperativo', R.outcome === 'coop' && R.tier === tier && R.total === total && R.worlds === worlds && R.flipped === flipped, `${R.tier} vs ${tier}; total ${R.total} vs ${total}; mundos ${R.worlds} vs ${worlds}; volteadas ${R.flipped} vs ${flipped}`);
     }
   });
@@ -69,4 +69,3 @@ for (let k = 0; k < N; k++) {
 chk('cobertura', cases >= N * 0.6 && kings >= N * 0.1, `${cases} casos ${kings} competitivos ${JSON.stringify(tiers)}`);
 console.log(`oracle56: ${ok} ok, ${fails} fallos (${cases} finales, ${kings} competitivos (${winnersMulti} con empate), niveles ${JSON.stringify(tiers)})`);
 if (fails) process.exit(1);
-process.on('exit',()=>{const S=global.ST||[];console.log('tot>=141',S.filter(x=>x[0]>=141).length,'w>=2',S.filter(x=>x[1]>=2).length,'fl>=1',S.filter(x=>x[2]>=1).length,'fl>=2',S.filter(x=>x[2]>=2).length)})

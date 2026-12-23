@@ -351,14 +351,14 @@ P.moveStarship = function* (fixedSteps) {
   for (let step = 0; step < speed; step++) {
     let nexts = this.map.adj[sh.pos].filter(n => n !== sh.prev);
     if (step === 0 && sh.facing != null && nexts.indexOf(sh.facing) >= 0) nexts = [sh.facing];
-    if (!nexts.length) { yield* this.leaveMap(); return; }
+    if (!nexts.length) break;   // D5h: al entrar en el espacio con flecha de salida se sale del mapa (los eventos de los espacios recorridos sí se aplican)
     let nx;
     if (nexts.length === 1) nx = nexts[0];
     else nx = yield this.ask(this.commander, 'path', 'Comandante: elige el camino en la intersección.', nexts.map(n => ({ v: n, label: 'Hacia espacio ' + n, node: n })));
     sh.prev = sh.pos; sh.pos = nx; passed.push(nx);
   }
   // Eventos tras completar el movimiento
-  for (const n of passed) { yield* this.onEnterSpace(n, { final: n === sh.pos }); if (this.over) return; }
+  for (let pi = 0; pi < passed.length; pi++) { yield* this.onEnterSpace(passed[pi], { final: pi === passed.length - 1 }); if (this.over) return; }   // «final» = último espacio del movimiento (no cualquier visita al mismo nodo)
   // k) orientación final
   const fw = this.map.adj[sh.pos].filter(n => n !== sh.prev);
   if (fw.length > 1) sh.facing = yield this.ask(this.commander, 'facing', 'Comandante: orientación final de Exodus (no puede ser de donde vino).', fw.map(n => ({ v: n, label: 'Hacia ' + n, node: n })));
@@ -367,7 +367,7 @@ P.moveStarship = function* (fixedSteps) {
 };
 P.leaveMap = function* () {
   yield this.announce(null, 'Exodus abandona el vecindario local por el borde del mapa.');
-  this.over = { reason: 'exit' };
+  this.ship.offMap = true;   // D5h: «durante la Fase D4 el juego termina con conteo VP (J3)»: la partida acaba en el control final del D4 siguiente
 };
 P.arriveAt = function* (n) { if (this.nodeType(n) === 'star') { yield* this.exploreStar(n); this.ship.orbitStar = n; } };
 // Eventos de entrada en un espacio (e..j)
