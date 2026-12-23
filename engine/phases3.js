@@ -312,8 +312,8 @@ P.helmDecisions = function* () {
     if (!this.ship.bps.length) break;
   }
 };
-P.moveStarship = function* () {
-  const sh = this.ship; let speed = sh.speed;
+P.moveStarship = function* (fixedSteps) {
+  const sh = this.ship; let speed = fixedSteps != null ? fixedSteps : sh.speed;   // C9e: el primer Dozyear de Project Forward mueve sólo 2 espacios
   if (speed === 0) { yield* this.arriveAt(sh.pos); return; }
   // d) ballistic move, siguiendo el camino; en intersecciones decide el Comandante (no volver atrás)
   const passed = [];

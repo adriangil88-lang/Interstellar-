@@ -47,7 +47,9 @@ class Game {
     this.seed = opts.seed != null ? opts.seed : (Date.now() & 0xffffffff);
     this.rand = mulberry32(this.seed);
     this.nPlayers = opts.players || 2;
-    this.seatsAI = opts.ai || [];             // lista de asientos controlados por IA
+    this.seatsAI = opts.ai || [];
+    this.combined = opts.combined || null;    // C8: Partida Combinada (ver setupGame)
+    this.forward = !!opts.forward;            // C9: variante Project Forward             // lista de asientos controlados por IA
     this.log = [];
     this.uid = 1;
     this.dozyear = 0;

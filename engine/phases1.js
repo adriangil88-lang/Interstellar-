@@ -12,33 +12,35 @@ P.ideoName = IDEO_NAME;
 // ---------- SETUP (C1–C7): decisiones del Comandante ----------
 P.setupGame = function* () {
   this.phase = 'setup';
-  // C2: ideología aleatoria con hembra despierta -> Comandante
-  const cmdr = this.pick(IDEO_IDS);
+  const cb = this.combined;   // C8: {colors:[ideología por asiento], isobanker, command, propulsion, augments:{id:[formas]}, leanWardens:[ids], leanLife:[ids], isototal:'max'|'crisis'|'reckless', exit:'jsj'|'other', robotEmancipation, promo:id}
+  const owned = {}; const left = SEATS[this.nPlayers].slice();
+  const claim = (id, s) => { if (owned[id] != null) return; owned[id] = s; this.mats[id].controlledBy = s; left[s]--; };
+  if (cb) {
+    // C8a: cada jugador empieza con la plancia de su color del Módulo 4; las demás se reparten por C1a
+    (cb.colors || []).forEach((c, s) => { if (c && s < this.nPlayers && IDEO_IDS.indexOf(c) >= 0) claim(c, s); });
+    // las Ideologías de las medallas pentagonales (isobanker, comando) han de tener asiento aunque su color no estuviera en el Módulo 4 o haya un solo jugador
+    for (const k of ['command', 'isobanker']) if (cb[k] && IDEO_IDS.indexOf(cb[k]) >= 0 && owned[cb[k]] == null) claim(cb[k], 0);
+  }
+  // C2: ideología aleatoria con hembra despierta -> Comandante (C8c: quien tenga la medalla de comando)
+  const cmdr = cb && cb.command && IDEO_IDS.indexOf(cb.command) >= 0 ? cb.command : this.pick(IDEO_IDS);
   const female = this.cybAt(cmdr, 'F');
   this.commander = cmdr;
-  // Reparto provisional de playmats a asientos (seat0 = Comandante). Primer oficial se elige luego (C2d).
-  const caps = SEATS[this.nPlayers].slice();
-  this.mats[cmdr].controlledBy = 0;
-  const left = caps.slice(); left[0]--;
+  if (owned[cmdr] == null) claim(cmdr, left.findIndex(x => x > 0) >= 0 ? left.findIndex(x => x > 0) : 0);
   const placeAwake = (cyb, mat) => { cyb.loc = 'slot'; cyb.mat = mat; cyb.slot = 1; this.mats[mat].slots[1].cyb = cyb; };
   placeAwake(female, cmdr);
   this.commanderCyb = female.id;
   this.mats[cmdr].shadows.star = true;       // estrella en Commander Shadow del trapecio; la otra está en la placa
   yield this.announce(cmdr, `Comandante inicial: ${female.name} (${IDEO_NAME(cmdr)}). Empieza Despierta en la ranura de Soporte Vital con ambas estrellas de mando.`);
-  // Primer Oficial (C2d): un varón de otra ideología
+  // Primer Oficial (C2d): un varón de otra ideología. C8b: lo elige quien tenga la medalla de isobanker
+  const chooser = cb && cb.isobanker && IDEO_IDS.indexOf(cb.isobanker) >= 0 ? cb.isobanker : cmdr;
   const cands = IDEO_IDS.filter(i => i !== cmdr).map(i => ({ v: i, label: this.cybAt(i, 'M').name + ' (' + IDEO_NAME(i) + ')' }));
-  const fm = yield this.ask(cmdr, 'firstMate', 'Elige tu Primer Oficial (varón de otra ideología):', cands);
+  const fm = yield this.ask(chooser, 'firstMate', 'Elige tu Primer Oficial (varón de otra ideología):', cands);
   this.firstMate = fm;
   const male = this.cybAt(fm, 'M');
   placeAwake(male, fm);
   // Asientos
-  let seatFM = this.nPlayers > 1 ? 1 : 0;
-  this.mats[fm].controlledBy = seatFM; left[seatFM]--;
-  const rest = IDEO_IDS.filter(i => i !== cmdr && i !== fm);
-  for (const i of rest) {
-    let s = left.findIndex(x => x > 0);
-    this.mats[i].controlledBy = s; left[s]--;
-  }
+  if (owned[fm] == null) { const s = this.nPlayers > 1 && left[1] > 0 ? 1 : (left.findIndex(x => x > 0) >= 0 ? left.findIndex(x => x > 0) : 0); claim(fm, s); }
+  for (const i of IDEO_IDS) if (owned[i] == null) { const s = left.findIndex(x => x > 0); claim(i, s >= 0 ? s : 0); }
   for (const p of this.players) p.ideos = IDEO_IDS.filter(i => this.mats[i].controlledBy === p.seat);
   yield this.announce(fm, `Primer Oficial: ${male.name} (${IDEO_NAME(fm)}), en la ranura de Soporte Vital.`);
   // Estado de dados: Avatares a las Jars, resto en trapecio (representado por assign vacío)
@@ -56,9 +58,48 @@ P.setupGame = function* () {
     const take = yield this.askYesNo(cmdr, 'agenda', '¿Tomar 1 carta de Agenda al azar, oculta, como Comandante (C2f)?');
     if (take) { this.commanderAgenda = this.agenda.shift(); yield this.announce(cmdr, 'Has tomado una carta de Agenda (oculta).'); }
   }
+  if (cb) yield* this.applyCombinedSetup(cb);
+  if (this.forward) yield* this.applyForwardSetup();
   yield this.announce(null, 'Preparación completa. Empieza el Dozyear 1.');
 };
 
+// ---------- C8: Modificaciones del Setup para una Partida Combinada ----------
+const TANKS = { max: 220, crisis: 130, reckless: 80 };
+P.applyCombinedSetup = function* (cb) {
+  const ok = id => id && IDEO_IDS.indexOf(id) >= 0;
+  // b/c/d: medallas pentagonales (4 VP cada una, B12g); no están limitadas a una ficha por Sombra
+  if (ok(cb.isobanker)) { this.medallions.isobanker = cb.isobanker; yield this.announce(cb.isobanker, `${IDEO_NAME(cb.isobanker)} traslada la medalla de Isobanker a su Sombra pentagonal (C8b).`); }
+  if (ok(cb.command)) { this.medallions.command = cb.command; yield this.announce(cb.command, `${IDEO_NAME(cb.command)} traslada la medalla de Comando a su Sombra pentagonal (C8c).`); }
+  if (ok(cb.propulsion)) { this.medallions.propulsion = cb.propulsion; yield this.announce(cb.propulsion, `${IDEO_NAME(cb.propulsion)} traslada la medalla de Propulsión a su Sombra pentagonal (C8d).`); }
+  // e: Aumentos de los colonos del Módulo 4 (máximo 1 por tipo y plancia); un Aumento de Melma empieza como Guardianes Domesticados
+  for (const id of Object.keys(cb.augments || {})) { if (!ok(id)) continue; for (const sh of new Set(cb.augments[id])) {
+    if (sh === 'goo') { this.domesticateGoo('wardens', id); this.mats[id].shadows.goo.wardens = true; yield this.announce(id, `${IDEO_NAME(id)} empieza con Guardianes Domesticados (Aumento de Melma, C8e).`); }
+    else if (SHAPES.indexOf(sh) >= 0) this.mats[id].shadows.aug[sh] = true; } }
+  // f/g: Guardianes / Soporte Vital delgados si se aportó carga / Bernal promovidos, con un Escudo extra del color a proa (3 ranuras sin busted en vez de 2)
+  const lean = (shape, ids) => { for (const id of new Set(ids || [])) { if (!ok(id)) continue; const bp = this.ship.bps.find(b => b.shape === shape); if (bp) bp.fat = false; if (!this.ship.shields.find(x => x.color === id)) { this.ship.shields.push({ color: id }); this.unbustSlot(id, 2); } } };
+  lean('wardens', cb.leanWardens); lean('life', cb.leanLife);
+  // h: combustible inicial según el Módulo 4 (4C4d): 220 / 130 / 80 tanques; el tablero de combustible los redondea hacia abajo al paso inferior
+  if (cb.isototal && TANKS[cb.isototal]) { let i = 0; for (let k = 0; k < FUEL_TRACK.length; k++) if (FUEL_TRACK[k] <= TANKS[cb.isototal]) i = k; this.ship.fuel = i; yield this.announce(null, `Combustible inicial (C8h): ${FUEL_TRACK[i]} (Módulo 4: ${TANKS[cb.isototal]} tanques).`); }
+  // i: salida Júpiter-Sol-Júpiter => los Cyborgs Despiertos (Comandante y Primer Oficial) empiezan con 1 de Estrés
+  if (cb.exit === 'jsj') for (const id of [this.commander, this.firstMate]) { this.addStress(id, 1); } 
+  // j: futuro de emancipación robot => la ficha de aprendizaje empieza «ojos rojos»
+  if (cb.robotEmancipation) this.learning = 'redeye';
+  // k: con Prometeus/Ada empieza Posthumano con un Goo domesticado al azar
+  if (ok(cb.promo) && !this.posthuman) { yield* this.becomePosthuman(cb.promo, 'carta promocional'); if (cb.promo === this.commander) this.commanderCyb = 'posthuman'; const piles = SHAPES.filter(x => this.goo[x].state === 'pile'); if (piles.length) { const sh = this.pick(piles); this.domesticateGoo(sh, cb.promo); yield this.announce(cb.promo, `${IDEO_NAME(cb.promo)} empieza con un Goo domesticado al azar: ${sh} (C8k).`); } }
+};
+// ---------- C9: Project Forward ----------
+P.applyForwardSetup = function* () {
+  // a: sin motor; dos Escudos a proa en los colores del Comandante y del Primer Oficial
+  this.ship.bps = this.ship.bps.filter(b => b.shape !== 'engine');
+  for (const id of [this.commander, this.firstMate]) if (!this.ship.shields.find(x => x.color === id)) { this.ship.shields.push({ color: id }); this.unbustSlot(id, 2); }
+  // b: se retiran del mercado y mazo todas las cartas de Motor (triángulo)
+  this.market.engine = [null, null, null]; this.decks.engine = [];
+  // c: sin combustible; las Finanzas empiezan en übermensch (C5a)
+  this.ship.fuel = 0; this.ship.funding = 'ubermensch';
+  // d: velocidad inicial 4 (el primer Dozyear sólo se mueve 2)
+  this.ship.speed = 4;
+  yield this.announce(null, 'Project Forward (C9): sin motor ni combustible; velocidad 4; Escudos del Comandante y del Primer Oficial a proa.');
+};
 // Huella del estado que puede cambiar con el paso de los Dozyears (sin el número de Dozyear, el registro ni el orden de mazos)
 P.stalemateKey = function (structural) {
   const sh = this.ship; const ids = Object.keys(this.mats);
@@ -73,6 +114,7 @@ P.play = function* () {
   while (!this.over) {
     this.dozyear++;
     yield this.announce(null, `— Dozyear ${this.dozyear} —`);
+    if (this.forward && this.dozyear === 1) { yield* this.forwardFirstDozyear(); continue; }
     for (const ph of ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7']) {
       this.phase = ph;
       yield* this.runPhase(ph);
@@ -91,6 +133,14 @@ P.play = function* () {
     }
   }
   yield* this.finalScore();
+};
+// C9e: primer Dozyear de Project Forward: se omiten todas las Fases; la nave se mueve 2 espacios y el Comandante y el Primer Oficial envejecen 1 paso
+P.forwardFirstDozyear = function* () {
+  yield this.announce(null, 'Primer Dozyear de Project Forward (C9e): la tripulación está incapacitada por el flujo láser; se omiten todas las Fases.');
+  this.phase = 'D5';
+  yield* this.moveStarship(2);
+  for (const id of [this.commanderCyb, this.cybAt(this.firstMate, 'M').id]) { const c = this.cyborgs[id]; if (c && c.loc === 'slot' && c.age < 8) c.age++; }
+  yield this.announce(null, 'Comandante y Primer Oficial envejecen 1 paso (C9e).');
 };
 P.runPhase = function* (ph) {
   const f = this['phase' + ph];

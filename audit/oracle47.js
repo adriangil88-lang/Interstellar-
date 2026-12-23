@@ -55,7 +55,10 @@ for (let k = 0; k < Math.max(5, N / 10); k++) {
 const key = g => JSON.stringify([g.ship.bps.map(b => b.shape + b.fat), g.ship.charge, g.ship.fuel, g.ship.speed, g.ship.pos, Object.values(g.cyborgs).map(c => c.loc + c.age), Object.keys(g.mats).map(i => g.mats[i].stress), g.commander]);
 let games = 0, stal = 0, worst = 0; const why = {};
 for (let k = 0; k < Math.max(40, N * 2); k++) {
-  const np = [1, 2, 3, 4, 6][k % 5]; const o = { seed: 10 + k * 977, players: np, ai: [0, 1, 2, 3, 4, 5].slice(0, np) }; const g = new IS.Game(o); g.maxDozyears = 250; const L = new IS.Learner({ eps: 0.1, rand: mk(o.seed) });
+  const np = [1, 2, 3, 4, 6][k % 5]; const o = { seed: 10 + k * 977, players: np, ai: [0, 1, 2, 3, 4, 5].slice(0, np) };
+  if (k % 4 === 1) o.forward = true;
+  if (k % 4 === 2 || k % 8 === 3) { const IDS6 = ['individuality', 'freedom', 'honor', 'unity', 'authority', 'equality']; const cols = IDS6.slice(k % 3, k % 3 + np); while (cols.length < np) cols.push(IDS6[cols.length]); o.combined = { colors: cols.slice(0, np), isobanker: cols[0], command: cols[np - 1], propulsion: cols[0], augments: { [cols[0]]: ['jars', 'goo'] }, leanWardens: [cols[0]], leanLife: [cols[np - 1]], isototal: ['max', 'crisis', 'reckless'][k % 3], exit: k % 2 ? 'jsj' : 'other', robotEmancipation: k % 5 === 0, promo: k % 7 === 0 ? cols[0] : null }; }
+  const g = new IS.Game(o); g.maxDozyears = 250; const L = new IS.Learner({ eps: 0.1, rand: mk(o.seed) });
   const it = g.play(); let r = {}, q = 0, ex = null; const fps = []; games++;
   try { while (true) { let a; const v = r.value; if (v && v.t === 'choose') { a = L.choose(g, v); chk('IA-opcion-existente', v.options.some(x => x.v === a), v.kind); chk('UI-asiento-valido', IS.seatOfRequest(g, v) != null, v.kind); }
     const t0 = process.hrtime.bigint(); r = it.next(a); const ms = Number(process.hrtime.bigint() - t0) / 1e6; worst = Math.max(worst, ms); if (r.done) break; q++;
