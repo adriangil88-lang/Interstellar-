@@ -176,7 +176,7 @@ P.abortMission = function* () { this.over = { reason: 'abort' }; yield this.anno
 P.cybAlive = function (c) { return c.loc === 'slot' || c.loc === 'jar' || c.loc === 'landed' || c.loc === 'party'; };
 P.matScore = function (id, reality) {
   const m = this.mats[id]; let vp = 0; const det = {};
-  const cyb = this.ideoCyborgs(id).filter(c => this.cybAlive(c) && c.loc !== 'party').length + (this.cyborgs.posthuman && this.cyborgs.posthuman.ideo === id && this.cybAlive(this.cyborgs.posthuman) ? 1 : 0);
+  const cyb = this.ideoCyborgs(id).filter(c => this.cybAlive(c) && c.loc !== 'party').length;   // J3a: el Postumano está en this.cyborgs y ya cuenta aquí (una sola vez)
   det.cyborgs = cyb * 4; vp += det.cyborgs;
   let wc = 0; for (const w of this.wcsOnMat(id)) wc += reality === 'X' ? w.vp[0] : w.vp[1]; det.workcells = wc; vp += wc;
   let tok = 0;

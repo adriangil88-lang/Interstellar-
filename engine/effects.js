@@ -28,9 +28,12 @@ P.foolhardy = function* (card, chief) {
   const fl = this.allNuggets().filter(n => n.flipped);
   const nx = fl.filter(n => n.val === 'X').length, no = fl.filter(n => n.val === 'O').length;
   yield this.announce(null, `¡Experimento temerario con éxito! Todos los Nuggets fuera del Cosmos se voltean: ${nx}×X, ${no}×O.` + (gotMS ? ` ${NM(chief)} recibe el Medallón Científico Loco.` : ''));
-  if (nx === no && !this.posthuman) {
-    yield this.announce(chief, 'Empate X/O sin Posthumano: se ignora el resultado de la carta. El Ingeniero Jefe se convierte en Posthumano.');
-    yield* this.becomePosthuman(chief, 'experimento');
+  if (nx === no) {
+    // E6c: «Posthuman se NON vi è maggioranza»: con empate de X y O no hay mayoría X ni O, así que NO se aplica ningún resultado de la carta; si aún no existe Postumano el Ingeniero Jefe lo es (irreversible).
+    if (!this.posthuman) {
+      yield this.announce(chief, 'Empate X/O sin Posthumano: se ignora el resultado de la carta. El Ingeniero Jefe se convierte en Posthumano.');
+      yield* this.becomePosthuman(chief, 'experimento');
+    } else yield this.announce(chief, 'Empate X/O: no hay mayoría (ni X ni O) y ya existe un Posthumano: no se aplica ningún resultado de la carta.');
     return;
   }
   const side = nx > no ? 'X' : 'O';

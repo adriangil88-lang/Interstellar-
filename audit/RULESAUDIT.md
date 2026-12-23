@@ -326,3 +326,11 @@ Límites: sin gesto de pellizco (zoom) ni inercia; la ficha de nodo se comprueba
  · **Muestra de cobertura reducida** (12 partidas por oráculo para que el barrido cupiera en el tiempo): quedan líneas que otros oráculos sí ejercitan con más partidas (Guerra Posthumana J1d, Pod de Jars con elección de estrella, empate de elección por Orden de Pulso); no se repiten aquí.
 **Defectos del motor encontrados: ninguno.** **Mutaciones**: 13 probadas (cada fila de la tabla F1, Seguridad con Pepita propia, Postumano inmune, confiscar sin quitar, Peón sin límite de Avatares, Zanahoria sin filtro de egoísta, Dustbug en LIC, ISE07, quién decide el empate, Prospección elige la primera, ignición auxiliar, ISJ06) → 13 detectadas (dos por excepción).
 **Límites**: ver cabecera de `audit/oracle98.js`.
+
+## Oráculo 99 — mutación masiva del motor (160 mutantes)
+Método: 160 mutantes aleatorios (operadores de comparación, &&/||, true/false, constantes pequeñas; semilla 12345) sobre phases1-3, ship, effects, endgame, rules y core, ejecutados contra los oráculos 47–98: 127 muertos, 33 supervivientes (79 %).
+Defectos reales hallados y corregidos:
+- **J3a** (`endgame.js matScore`): el Postumano contaba DOS veces (8 VP en vez de 4), porque ya está en `this.cyborgs` y se sumaba otra vez.
+- **E6c** (`effects.js foolhardy`): con empate X/O y Postumano ya existente se aplicaba el lado «O»; el libro dice que no hay mayoría y no se aplica ningún resultado (sin Postumano: se ignora la carta y el Ingeniero Jefe es Postumano).
+`audit/oracle99.js` (152 comprobaciones): E6a/b/c mayorías y empates, un solo Postumano por partida, J3a, E2f Pod de Jars (2 pasos, sin cambio de velocidad), Restore de ISE01:O, ISW08 Transposition. 7 mutaciones dirigidas, todas detectadas.
+Límites declarados (supervivientes sin prueba todavía): equivalentes/arranque (core:38 PRNG, core:67, phases1:4, phases2:444, ship:7 solo nombres, effects:26) y huecos por revisar: effects:78/141/192/197/228/235, endgame:130/148, phases1:8/42/43/142/205/266/284, phases2:214/268/359, phases3:65/94/126/129/249, rules:141.

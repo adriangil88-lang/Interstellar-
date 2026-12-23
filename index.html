@@ -1552,9 +1552,12 @@ P.foolhardy = function* (card, chief) {
   const fl = this.allNuggets().filter(n => n.flipped);
   const nx = fl.filter(n => n.val === 'X').length, no = fl.filter(n => n.val === 'O').length;
   yield this.announce(null, `¡Experimento temerario con éxito! Todos los Nuggets fuera del Cosmos se voltean: ${nx}×X, ${no}×O.` + (gotMS ? ` ${NM(chief)} recibe el Medallón Científico Loco.` : ''));
-  if (nx === no && !this.posthuman) {
-    yield this.announce(chief, 'Empate X/O sin Posthumano: se ignora el resultado de la carta. El Ingeniero Jefe se convierte en Posthumano.');
-    yield* this.becomePosthuman(chief, 'experimento');
+  if (nx === no) {
+    // E6c: «Posthuman se NON vi è maggioranza»: con empate de X y O no hay mayoría X ni O, así que NO se aplica ningún resultado de la carta; si aún no existe Postumano el Ingeniero Jefe lo es (irreversible).
+    if (!this.posthuman) {
+      yield this.announce(chief, 'Empate X/O sin Posthumano: se ignora el resultado de la carta. El Ingeniero Jefe se convierte en Posthumano.');
+      yield* this.becomePosthuman(chief, 'experimento');
+    } else yield this.announce(chief, 'Empate X/O: no hay mayoría (ni X ni O) y ya existe un Posthumano: no se aplica ningún resultado de la carta.');
     return;
   }
   const side = nx > no ? 'X' : 'O';
@@ -2456,7 +2459,7 @@ P.abortMission = function* () { this.over = { reason: 'abort' }; yield this.anno
 P.cybAlive = function (c) { return c.loc === 'slot' || c.loc === 'jar' || c.loc === 'landed' || c.loc === 'party'; };
 P.matScore = function (id, reality) {
   const m = this.mats[id]; let vp = 0; const det = {};
-  const cyb = this.ideoCyborgs(id).filter(c => this.cybAlive(c) && c.loc !== 'party').length + (this.cyborgs.posthuman && this.cyborgs.posthuman.ideo === id && this.cybAlive(this.cyborgs.posthuman) ? 1 : 0);
+  const cyb = this.ideoCyborgs(id).filter(c => this.cybAlive(c) && c.loc !== 'party').length;   // J3a: el Postumano está en this.cyborgs y ya cuenta aquí (una sola vez)
   det.cyborgs = cyb * 4; vp += det.cyborgs;
   let wc = 0; for (const w of this.wcsOnMat(id)) wc += reality === 'X' ? w.vp[0] : w.vp[1]; det.workcells = wc; vp += wc;
   let tok = 0;

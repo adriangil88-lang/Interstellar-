@@ -92,7 +92,7 @@ for (let k = 0; k < N * 2; k++) {
     // tras voltear, la mayoría se cuenta sobre TODAS las Pepitas volteadas (las de fuera)
     const fx = A.filter(n => n.flipped && g.cosmos.indexOf(n) < 0); const fnx = fx.filter(n => n.val === 'X').length, fno = fx.length - fnx;
     if (fnx === fno && !hadPh) { ties++; chk('E6c-empate-sin-Posthumano-resultado-ignorado', /Empate/.test(txt) && !/Mayoría/.test(txt), txt); chk('E6c-el-Ingeniero-Jefe-es-Posthumano', g.posthuman === chief, String(g.posthuman)); }
-    else if (fnx === fno && hadPh) { chk('E6c-empate-con-Posthumano-existente-no-crea-otro', !/Empate/.test(txt) && g.posthuman === hadPhId, txt); }
+    else if (fnx === fno && hadPh) { chk('E6c-empate-con-Posthumano-existente-no-crea-otro', /ya existe un Posthumano/.test(txt) && !/Mayoría/.test(txt) && g.posthuman === hadPhId, txt); }
     else if (fnx !== fno) chk('E6a/b-manda-la-mayoria', new RegExp('Mayoría ' + (fnx > fno ? 'X' : 'O')).test(txt) && !/Empate/.test(txt), `${fnx}X ${fno}O :: ${txt.slice(0, 200)}`);
     chk('E6-total-3', all(g).length === 3, '');
   });
