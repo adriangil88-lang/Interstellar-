@@ -149,7 +149,7 @@ P.workcellRoll = function* (job) {
     const isCyb = w.kind === 'cyborg';
     const rd = this.rollCyborgDie(id);
     let d = rd.d; if (rd.d2 != null) { const ch = yield this.ask(id, 'posthumanDie', `Posthumano: dados ${rd.d} y ${rd.d2}; elige uno.`, [{ v: rd.d, label: String(rd.d) }, { v: rd.d2, label: String(rd.d2) }]); d = ch; }
-    const aug = this.augmented(id, shape) && (redeye || isCyb || true);
+    const aug = this.augmented(id, shape) && (redeye || isCyb);   // H1d: «un Cyborg (o un Avatar, si «ojos rojos») Aumentado»
     rolls.push({ id, isCyb, w, d, aug, ...this.workcellDie(d, aug) });
   }
   const eligible = rolls.filter(r => r.ok);
@@ -248,7 +248,7 @@ P.gooSpread = function* (shape) {
     // los Cyborgs de las ranuras con Workcells comidas también mueren (H4: "kills all Cyborgs on those Workcells")
     yield this.announce(null, `El Goo se come ${eat.length} Workcell(s) de ${shape}.`);
   } else {
-    const fuelEater = shape === 'batteries' && this.ship.fuel > 0;
+    const fuelEater = (shape === 'batteries' || shape === 'engine') && this.ship.fuel > 0;   // B9d/B9e/H4a: la Melma de Baterías o de Motor se come el carburante en vez del Blueprint
     if (fuelEater) { this.ship.fuel = 0; yield this.announce(null, 'Goo comedor de combustible: se pierden TODOS los pasos de combustible.'); }
     else if (this.wisdomActive('arduinna')) { yield this.announce(null, 'Sabiduría de Arduinna: el Goo no puede comerse un Blueprint.'); }
     else { yield* this.loseBlueprint(shape, 'goo'); this.goos = this.goos.filter(g => g.shape !== shape); }

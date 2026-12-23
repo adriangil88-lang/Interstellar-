@@ -188,7 +188,7 @@ P.d1Options = function (ideo) {
 P.researchDests = function (ideo, card) {
   const dests = [];
   for (const id of IDEO_IDS) {
-    if (card.req && !this.hasAug(id, card.req)) continue;                                  // G1a: la plancia de destino aporta el Potenciamento
+    if (card.req && !this.augmented(id, card.req)) continue;   // G1a: la plancia de destino aporta el Potenciamiento (B9f: una Melma Domesticada de esa forma también vale)
     const own = this.playerOfIdeo(id) === this.playerOfIdeo(ideo);
     this.mats[id].slots.forEach((s, i) => {
       if (s.busted || s.cyb) return;
