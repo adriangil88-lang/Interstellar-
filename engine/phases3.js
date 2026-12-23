@@ -306,7 +306,7 @@ P.moveRadios = function* () {
     const path = this.shortestPath(r.pos, sol);
     const step = Math.min(12, path.length - 1); r.pos = path[step];
     if (r.pos === sol) {
-      this.radios = this.radios.filter(x => x !== r); this.ideos[id].radioDome = { where: 'jar' };
+      this.radios = this.radios.filter(x => x !== r); this.ideos[id].radioDome = { where: 'removed' };   // D5a: «Rimuovi la tua cupola dal gioco»
       this.awardMedallion('paleBlueDot', id);
       const ed = this.earthData[id]; if (ed && !ed.faceup && !ed.lost) ed.faceup = true;
       yield this.announce(id, `¡La señal de ${NM(id)} llega a la Tierra! Medallón Pálido Punto Azul y su Earth Data «${ed ? ed.t : ''}» se revela.`);

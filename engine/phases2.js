@@ -175,8 +175,7 @@ P.workcellRoll = function* (job) {
     const doIt = yield this.askYesNo(chief, 'performImpact', `${NM(chief)} es el Ingeniero Jefe de «${card.t}». ¿Ejecutar el impacto?`);
     if (doIt) { yield* this.applyCardEffect(card, chief, { rolls, workcell: f }); impactDone = true; }
     // Éxito de Workcell con cúpula de radio (H1k)
-    if (card.radio && this.findWorkcell(card.uid)) { this.radios.push({ ideo: card.radio, pos: this.ship.pos }); this.ideos[card.radio].radioDome = { where: 'map' }; card.radio = null; yield this.announce(null, 'Se lanza una señal de radio hacia la Tierra.'); }
-    if (card.radio && !this.findWorkcell(card.uid)) {}
+    yield* this.launchRadio(card);
   }
   // Arduinna: designa cualquier tirada de Workcell para crear Goo
   const ard = this.cyborgs.arduinna;
@@ -386,6 +385,12 @@ P.resetMarket = function () {
     const cards = this.market[sh].filter(Boolean); while (cards.length < 3) { if (this.decks[sh].length) cards.push(this.decks[sh].shift()); else break; }
     this.market[sh] = [cards[0] || null, cards[1] || null, cards[2] || null];
   }
+};
+// H1k/G1e: el primer Tiro Workcell con éxito lanza la cúpula de la carta (una sola vez); si la carta ya no está en un slot, no hay lanzamiento
+P.launchRadio = function* (card) {
+  if (!card.radio || !this.findWorkcell(card.uid)) return;
+  this.radios.push({ ideo: card.radio, pos: this.ship.pos }); this.ideos[card.radio].radioDome = { where: 'map' }; card.radio = null;
+  yield this.announce(null, 'Se lanza una señal de radio hacia la Tierra.');
 };
 P.pachamamaGoo = function () { const c = this.cyborgs.pachamama; return c && c.loc === 'slot' && this.wisdomActive('pachamama') ? 1 : 0; };
 P.endOfD7Wisdoms = function* () {
