@@ -425,27 +425,14 @@ P.plasmaRoll = function* (row, why, o) {
   return results.length > 0;
 };
 P.plasmaEffect = function* (col, o) {
-  const landing = o && o.landing;
-  const erode = col === 'C0' ? 2 : col === 'C2' ? 1 : 0;
-  if (col === 'C1') {
-    // Rayo: Blueprint aleatorio perdido y Nugget a proa (se aplica tras otros resultados)
-  }
-  if (landing) {
-    // En tirada de pod solo afecta a la partida de aterrizaje
-    for (const c of landing.cybs.slice()) {
-      if (col === 'C3' && this.rand() < 0.5 && false) {}
-    }
-    if (col === 'C3') { const v = landing.cybs.filter(c => c.alive !== false); if (v.length) { const k = v[Math.floor(this.rand() * v.length)]; k.alive = false; yield this.announce(null, `Roca: ${k.name} muere en el aterrizaje.`); } }
-    if (col === 'C4') for (const c of landing.cybs) if (c.age >= 5 && c.alive !== false) { c.alive = false; yield this.announce(null, `${c.name} (mayor) muere.`); }
-    return;
-  }
+  const erode = col === 'C0' ? 2 : col === 'C2' ? 1 : 0;   // (el personal de aterrizaje se resuelve en landingDeaths: H6f)
   if (erode) yield* this.erode(erode, 'plasma');
-  if (col === 'C1') { const b = this.ship.bps.concat(this.ship.shields.map(s => ({ shield: s }))); if (b.length) { const x = b[Math.floor(this.rand() * b.length)]; if (x.shield) yield* this.loseShield(x.shield, true); else yield* this.loseBlueprint(x.shape, 'lightning'); const nug = this.addNuggetToBow(); } }
   if (['C0', 'C1', 'C2', 'C5'].indexOf(col) >= 0) yield* this.neutrons();
   if (col === 'C0' || col === 'C2') yield* this.killAllAwake();
   if (col === 'C1') { yield* this.rock(); yield* this.killAllAsleep(); }
   if (col === 'C3') { yield* this.rock(); yield* this.killAllAsleep(); }
   if (col === 'C4') yield* this.killAllOld();
+  if (col === 'C1') { const b = this.ship.bps.concat(this.ship.shields.map(s => ({ shield: s }))); if (b.length) { const x = b[Math.floor(this.rand() * b.length)]; if (x.shield) yield* this.loseShield(x.shield, true); else yield* this.loseBlueprint(x.shape, 'lightning'); const nug = this.addNuggetToBow(); } }   // H6b: el Rayo se aplica «después de todos los demás resultados»
 };
 P.neutrons = function* () {
   let n = 0;

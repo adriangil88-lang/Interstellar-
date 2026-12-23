@@ -48,19 +48,17 @@ P.launchParty = function* (party, star, wd) {
     if (c.loc === 'slot') { this.mats[c.mat].slots[c.slot].cyb = null; if (this.assign[c.ideo] && this.workerOf(c.ideo) && this.workerOf(c.ideo).cyb === c) delete this.assign[c.ideo]; if (this.commanderCyb === c.id) { this.commanderCyb = null; this.needElection = 'commanderDied'; } }
     c.loc = 'party'; c.mat = null; c.slot = null;
   }
-  const mod = (this.dozyearFlags.podBonus || 0) + (this.ship.emShields || 0) + (this.ship.fieldBubble || 0);
+  const modAll = (this.ship.emShields || 0) + (this.ship.fieldBubble || 0);   // «+1 a todas las tiradas de plasma»
   const hz = this.isHazard(star);   // I4e: la seedship hace otra tirada si entra en un espacio de llamarada/escombros
   const rowsList = [{ why: 'riesgo relativista del Pod (fila 1)' }];
   if (hz) { const hr = hz === 'flare' ? 2 : 3; rowsList.push({ why: `Seedship en ${hz === 'flare' ? 'llamarada' : 'escombros'} (fila ${hr})`, row: hr }); }
   for (const rw of rowsList) {
     const live = party.filter(c => c.loc === 'party'); if (!live.length) break;
+    const mod = modAll + (rw.row ? 0 : (this.dozyearFlags.podBonus || 0));   // ISJ05: +1 solo a la tirada del Pod relativista (fila 1)
     const d = this.d6(); const eff = d + mod;
     const col = rw.row ? this.plasmaColumn(rw.row, eff) : ({ 1: 'C3', 2: 'C4' }[Math.min(eff, 6)] || null);
     yield this.announce(null, `Tirada de ${rw.why}: dado ${d}${mod ? ' +' + mod : ''} → ${col || 'a salvo'}.`);
-    const dead = new Set();
-    if (col === 'C3' || col === 'C1') for (const c of live) if (c.asleepAtLaunch) dead.add(c);            // mata a los Dormidos
-    if (col === 'C0' || col === 'C2') for (const c of live) if (!c.asleepAtLaunch) dead.add(c);           // mata a los Despiertos
-    if (col === 'C4') for (const c of live) if (c.age >= 5) dead.add(c);                                   // mata a los Viejos
+    const dead = new Set(this.landingDeaths(col, live));
     for (const c of live) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); yield this.announce(null, `${c.name} muere en el aterrizaje.`); }
   }
   const surv = party.filter(c => c.loc === 'party');
@@ -73,6 +71,15 @@ P.launchParty = function* (party, star, wd) {
   const info = this.worldInfo(star, wd.slot, wd.wi, surv.some(c => c.posthuman || c.hermaphrodite));
   yield this.announce(null, `Estado del mundo: ${info.reason}.`);
   // Plasma extra si el sistema tiene llamarada/escombros (I4e)
+};
+// H6d/e + tabla: muertes del personal de aterrizaje para una columna del Plasma (solo se aplican a la squadra). Devuelve los Cyborgs que mueren.
+P.landingDeaths = function (col, live) {
+  const out = new Set(), awake = c => !c.asleepAtLaunch;
+  if (col === 'C0' || col === 'C2') live.filter(awake).forEach(c => out.add(c));      // calavera: todos los Despiertos
+  if (col === 'C1' || col === 'C3') live.filter(c => !awake(c)).forEach(c => out.add(c));   // tarro: todos los Dormidos
+  if (col === 'C4') live.filter(c => c.age >= 5).forEach(c => out.add(c));            // anciano: todos los Viejos
+  if (col === 'C1' || col === 'C3') { const sv = live.filter(c => awake(c) && !out.has(c)); if (sv.length) out.add(sv[Math.floor(this.rand() * sv.length)]); }   // roca: 1 Despierto al azar, después de las demás muertes
+  return [...out];
 };
 // Jars Pod (E2f)
 P.jarsPod = function* (id) {
@@ -89,12 +96,10 @@ P.jarsPod = function* (id) {
   // Los embriones y cyborgs salen con el Blueprint
   for (const c of party) { c.asleepAtLaunch = c.loc === 'jar'; if (c.loc === 'slot') { this.mats[c.mat].slots[c.slot].cyb = null; } c.loc = 'party'; if (this.commanderCyb === c.id) { this.commanderCyb = null; this.needElection = 'commanderDied'; } if (this.assign[c.ideo] && this.workerOf(c.ideo).cyb === c) delete this.assign[c.ideo]; }
   yield* this.loseBlueprint('jars', 'jettison');
-  const mod = (this.dozyearFlags.podBonus || 0) + (this.ship.emShields || 0);
+  const mod = (this.dozyearFlags.podBonus || 0) + (this.ship.emShields || 0) + (this.ship.fieldBubble || 0);
   const d = this.d6(); const col = { 1: 'C3', 2: 'C4' }[Math.min(d + mod, 6)] || null;
   yield this.announce(null, `Pod de Jars — riesgo relativista: ${d} → ${col || 'a salvo'}.`);
-  const dead = new Set();
-  if (col === 'C3') { const k = party[Math.floor(this.rand() * party.length)]; dead.add(k); for (const c of party) if (c.asleepAtLaunch) dead.add(c); }
-  if (col === 'C4') for (const c of party) if (c.age >= 5) dead.add(c);
+  const dead = new Set(this.landingDeaths(col, party));
   for (const c of party) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); }
   const surv = party.filter(c => c.loc === 'party'); for (const c of surv) { c.loc = 'landed'; c.star = star; c.world = wd; }
   if (surv.length) { this.adamEve.push({ star, slot: wd.slot, wi: wd.wi, cyb: surv.map(c => c.id) }); for (const c of surv) { this.seedships = this.seedships || []; this.seedships.push({ ideo: c.ideo, cyb: c.id }); this.medallions['seedship_' + c.id] = c.ideo; } }
