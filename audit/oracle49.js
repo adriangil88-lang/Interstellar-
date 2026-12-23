@@ -15,7 +15,7 @@ function setup(o, pickAns) {
   while (!r.done) { if (++n > 200) throw new Error('bucle'); if (r.value && r.value.t === 'choose') { r.value._seatNow = IS.seatOfRequest(g, r.value); chk('UI-todas-las-preguntas-del-setup-tienen-asiento-en-ese-momento', r.value._seatNow != null, r.value.kind); asked.push(r.value); r = it.next(pickAns(r.value, g)); } else r = it.next(); }
   return { g, asked };
 }
-const rnda = q => q.options[Math.floor(rnd() * q.options.length)].v;
+const rnda = q => q.kind === 'icebrake' ? false : q.options[Math.floor(rnd() * q.options.length)].v;   // el Oort icebraking (F2c) frena y arriesga plasma: este oráculo prueba Project Forward a velocidad constante
 const cybOf = (g, i, sex) => Object.values(g.cyborgs).find(c => c.ideo === i && c.sex === sex);
 function plain(g, o, asked) {
   // C1/C2: 12 Cyborgs, 1 M y 1 F por Ideología; todos jóvenes (Edad 1) salvo los dos Despiertos

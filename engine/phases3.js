@@ -354,7 +354,7 @@ P.helmDecisions = function* () {
 };
 P.moveStarship = function* (fixedSteps) {
   const sh = this.ship; let speed = fixedSteps != null ? fixedSteps : sh.speed;   // C9e: el primer Dozyear de Project Forward mueve sólo 2 espacios
-  if (speed === 0) { yield* this.arriveAt(sh.pos); return; }
+  if (speed === 0) { yield* this.arriveAt(sh.pos); yield* this.orientShip(); return; }   // D5f/D5k: a velocidad 0 la nave puede orientarse en cualquier dirección
   // d) ballistic move, siguiendo el camino; en intersecciones decide el Comandante (no volver atrás)
   const passed = [];
   for (let step = 0; step < speed; step++) {
@@ -373,10 +373,12 @@ P.moveStarship = function* (fixedSteps) {
 // D5k: orientación final (no puede ser de donde vino)
 P.orientShip = function* () {
   const sh = this.ship;
-  const fw = this.map.adj[sh.pos].filter(n => n !== sh.prev);
+  // D5k: «se la velocità è > 0, questa non può essere la direzione da cui proviene»; D5f: a velocidad 0 en una Estrella la nave «può essere rivolta in qualsiasi direzione» (y en una intersección, D5k)
+  const adj = this.map.adj[sh.pos]; const anyDir = sh.speed === 0 && (this.nodeType(sh.pos) === 'star' || adj.length > 2);
+  const fw = anyDir ? adj.slice() : adj.filter(n => n !== sh.prev);
   if (fw.length > 1) sh.facing = yield this.ask(this.helmIdeo(), 'facing', 'Comandante: orientación final de Exodus (no puede ser de donde vino).', fw.map(n => ({ v: n, label: 'Hacia ' + n, node: n })));
   else sh.facing = fw[0] != null ? fw[0] : null;
-  if (!fw.length) yield* this.leaveMap();
+  if (!fw.length && sh.speed > 0) yield* this.leaveMap();   // D5h: solo con velocidad ≥ 1
 };
 P.leaveMap = function* () {
   yield this.announce(null, 'Exodus abandona el vecindario local por el borde del mapa.');
@@ -402,7 +404,7 @@ P.onEnterSpace = function* (n, o) {
     if (hz && !this.dozyearFlags.noFlare && !(hz === 'debris' && this.vacuumCleaner && this.vacuumCleaner())) yield* this.plasmaRoll(hz === 'flare' ? 2 : 3, 'Llamarada/Escombros', { dustbug: !!this.dustbugAt(n) });
     if (o.final && sh.speed === 0) sh.orbitStar = n;
   }
-  if (t === 'sunlens' && o.final) {
+  if (t === 'sunlens') {   // F2c/D5g: «entra o termina un movimiento» en una Lente (el tiro, tras el movimiento)
     // g) Oort icebraking opcional
     if (sh.speed > 0 && this.canDischarge(1) && this.hasBatteries()) {
       const ok = yield this.askYesNo(this.helmIdeo(), 'icebrake', 'Oort icebraking: ¿descargar baterías 1 paso y decelerar 1 (riesgo de plasma)?');
