@@ -175,7 +175,7 @@ P.d1Options = function (ideo) {
     for (const cell of this.maintCells(bp)) if (!cell.worker || this.isLongWorker(ideo)) opts.push({ v: { k: 'maint', shape: bp.shape, cell: cell.id }, label: `Mantenimiento ${bp.shape}: ${cell.name}` });
   }
   // Escudos en proa: celdas Jettison / EM
-  for (const sh of this.ship.shields) for (const cell of this.shieldCells(sh)) if (!cell.worker) opts.push({ v: { k: 'maint', shape: 'shield', color: sh.color, cell: cell.id }, label: `Escudo ${sh.color}: ${cell.name}` });
+  for (const sh of this.ship.shields) for (const cell of this.shieldCells(sh)) if (!cell.worker || this.isLongWorker(ideo)) opts.push({ v: { k: 'maint', shape: 'shield', color: sh.color, cell: cell.id }, label: `Escudo ${sh.color}: ${cell.name}` });
   // Agenda del Comandante (G1b)
   if (isCyb && ideo === this.commander && cyb.id === this.commanderCyb && this.commanderAgenda && this.researchDests(ideo, this.commanderAgenda).length) opts.push({ v: { k: 'agenda' }, label: 'Jugar la Agenda «' + this.commanderAgenda.t + '» (investigación)', card: this.commanderAgenda });
   // e) Stadium
@@ -226,6 +226,8 @@ P.phaseD1 = function* () {
   for (const ideo of this.pulseOrder()) {
     const w = this.workerOf(ideo);
     if (w.kind === 'cyborg' && w.cyb.newborn) continue;
+    // Eris (Sabiduría): un Avatar ya asignado a su Workcell por Eris no vuelve a asignarse (un solo incarico por Dozyear)
+    if (this.assign[ideo]) continue;
     // g) Propuesta de matrimonio (F4a), antes de asignar
     yield* this.marriageProposal(ideo);
     const w2 = this.workerOf(ideo);

@@ -186,7 +186,8 @@ P.workcellRoll = function* (job) {
   for (const r of ideoCrit) {
     if (r.w.cyb.loc === 'dead') continue;
     // Siddhartha: sin estrés en tirada 6 de Celda (Sabiduría)
-    if (this.wisdom('siddhartha', r.id)) { continue; }
+    // Siddhartha: «No Cyborgs onboard suffer Stress with a Cell roll of '6'» solo quita el ESTRÉS; la muerte de una Workcell con RISCO (D3a/H1g) sigue en pie
+    if (this.wisdom('siddhartha', r.id) && !(card.risky && !this.riskyIgnored())) { continue; }
     if (card.risky && !this.riskyIgnored()) yield* this.killCyborg(r.w.cyb, 'Workcell Arriesgada (6)');
     else { this.addStress(r.id, 1); yield this.announce(r.id, `${NM(r.id)} sufre 1 Estrés (6 en tirada).`); }
   }
