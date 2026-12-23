@@ -70,14 +70,14 @@ P.bustSlot = function* (matId, idx, o) {
   let rescued = false;
   if (cyb && o.rescue) {
     const dest = m.slots.map((x, i) => ({ x, i })).filter(({ x, i }) => i !== idx && !x.busted && !x.cyb && x.wcs.length === 0);
-    const destTrash = m.slots.map((x, i) => ({ x, i })).filter(({ x, i }) => i !== idx && !x.busted && !x.cyb && x.wcs.length > 0);
+    const destTrash = m.slots.map((x, i) => ({ x, i })).filter(({ x, i }) => i !== idx && !x.busted && !x.cyb && x.wcs.length > 0 && x.wcs.every(w => this.trashable(w)));   // B6b: solo se pueden eliminar Workcells SIN fichas
     if (dest.length || destTrash.length) {
       const opts = [{ v: null, label: 'No rescatar' }];
       for (const d of dest) opts.push({ v: { to: d.i }, label: `Rescatar a ${cyb.name} → ranura ${d.i + 1}` });
       for (const d of destTrash) opts.push({ v: { to: d.i, trash: true }, label: `Rescatar a ${cyb.name} → ranura ${d.i + 1} (descartando sus Workcells)` });
       const r = yield this.ask(this.helmIdeo(), 'rescue', `Rescate del Comandante: ${cyb.name} está en una ranura que se pierde.`, opts);
       if (r) {
-        if (r.trash) for (const w of m.slots[r.to].wcs.slice()) yield* this.discardWorkcell(w, false, 'descartada por rescate');
+        if (r.trash) for (const w of m.slots[r.to].wcs.slice()) yield* this.discardWorkcell(w, true, 'descartada por rescate');   // B6b/glosario Discard: la eliminación es voluntaria, sus Trabajadores vuelven al trapecio
         s.cyb = null; m.slots[r.to].cyb = cyb; cyb.slot = r.to; rescued = true;
         yield this.announce(null, `${cyb.name} es rescatado a la ranura ${r.to + 1}.`);
       }
