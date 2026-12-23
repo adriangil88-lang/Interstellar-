@@ -335,7 +335,7 @@ P.marriageProposal = function* (ideo) {
   if (!sel) return;
   const acc = yield this.askYesNo(sel, 'accept', `${IDEO_NAME(sel)}: ${IDEO_NAME(ideo)} te propone matrimonio. ¿Aceptas?`);
   if (!acc) { yield this.announce(ideo, `${IDEO_NAME(sel)} rechaza la propuesta.`); return; }
-  this.marriages.push({ ideos: [ideo, sel], cyb: [w.cyb.id, this.workerOf(sel).cyb.id] });
+  this.marriages.push({ ideos: [ideo, sel], cyb: [w.cyb.id, this.workerOf(sel).cyb.id], ring: ideo });
   this.ideos[ideo].ringAvailable = false;
   yield this.announce(null, `¡${IDEO_NAME(ideo)} y ${IDEO_NAME(sel)} se casan!`);
 };
@@ -372,7 +372,7 @@ P.phaseD2 = function* () {
     const pr = yield this.askYesNo(t, 'protest', `${IDEO_NAME(t)}: ¿protestas contra la Regulación (motín)? Sufrirás 1 Estrés ganes o pierdas.`);
     if (pr) {
       this.addStress(t, 1);
-      if (mar) { this.marriages = this.marriages.filter(m => m !== mar); this.ideos[mar.ideos[0]].ringAvailable = true; this.ideos[mar.ideos[1]].ringAvailable = true; yield this.announce(null, 'Divorcio automático: el protestante estaba casado con el Comandante.'); }
+      if (mar) { this.endMarriage(mar); yield this.announce(null, 'Divorcio automático: el protestante estaba casado con el Comandante.'); }
       yield this.announce(t, `${IDEO_NAME(t)} protesta: +1 Estrés. Habrá elección por motín al final de la Fase.`);
       mutiny = true;
     }
@@ -402,12 +402,12 @@ P.enforceRegulation = function* (reg) {
     if (!opts.length) return null;
     const o = yield this.ask(cmd, 'arranged', 'Matrimonio concertado:', opts.concat([{ v: null, label: 'Nada' }]));
     if (!o) return null;
-    if (o.div != null) { const m = this.marriages.splice(o.div, 1)[0]; m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, 'Divorcio forzoso de ' + m.ideos.map(IDEO_NAME).join(' y ') + '.'); return { target: m.ideos.find(i => i !== cmd) || m.ideos[0], reg }; }
+    if (o.div != null) { const m = this.marriages[o.div]; this.endMarriage(m); yield this.announce(null, 'Divorcio forzoso de ' + m.ideos.map(IDEO_NAME).join(' y ') + '.'); return { target: m.ideos.find(i => i !== cmd) || m.ideos[0], reg }; }
     const [a, b] = o.wed;
     // F4c «Si Comprometido»: un Cyborg ya casado que se casa con otro se divorcia automáticamente (sólo la poligamia admite dos matrimonios)
-    for (const x of [a, b]) for (const m of this.marriedTo(x).slice()) if (m.ideos.indexOf(a) < 0 || m.ideos.indexOf(b) < 0) { this.marriages = this.marriages.filter(y => y !== m); m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, `Divorcio automático de ${m.ideos.map(IDEO_NAME).join(' y ')} (F4c: ya casado).`); }
-    this.marriages.push({ ideos: [a, b], cyb: [this.workerOf(a).cyb.id, this.workerOf(b).cyb.id] });
-    this.ideos[a].ringAvailable = false; yield this.announce(null, `Matrimonio concertado: ${IDEO_NAME(a)} y ${IDEO_NAME(b)}.`);
+    for (const x of [a, b]) for (const m of this.marriedTo(x).slice()) if (m.ideos.indexOf(a) < 0 || m.ideos.indexOf(b) < 0) { this.endMarriage(m); yield this.announce(null, `Divorcio automático de ${m.ideos.map(IDEO_NAME).join(' y ')} (F4c: ya casado).`); }
+    const ringId = this.ideos[a].ringAvailable ? a : b; this.marriages.push({ ideos: [a, b], cyb: [this.workerOf(a).cyb.id, this.workerOf(b).cyb.id], ring: ringId });
+    this.ideos[ringId].ringAvailable = false; yield this.announce(null, `Matrimonio concertado: ${IDEO_NAME(a)} y ${IDEO_NAME(b)}.`);
     return { target: b === cmd ? a : b, reg };
   }
   if (reg === 'carrot' || reg === 'pawn') {

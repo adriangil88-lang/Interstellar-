@@ -72,7 +72,7 @@ P.divorceIllegal = function* () {
     let illegal = false;
     if (law === 'polycule') illegal = true;
     else if (law === 'heterogamy') { const a = this.cyborgs[m.cyb[0]], b = this.cyborgs[m.cyb[1]]; illegal = !!(a && b && a.sex === b.sex); }
-    if (illegal) { m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, `Divorcio automático (ilegal): ${m.ideos.map(NM).join(' y ')}.`); } else keep.push(m);
+    if (illegal) { this.endMarriage(m); yield this.announce(null, `Divorcio automático (ilegal): ${m.ideos.map(NM).join(' y ')}.`); } else keep.push(m);
   }
   this.marriages = keep;
   // F4b: «il matrimonio con più di un partner è permesso solo durante la poligamia, e se la poligamia non è più legale, il Comandante sceglie quali unioni poligame sono rotte»
@@ -81,7 +81,7 @@ P.divorceIllegal = function* () {
       const multi = IDEO_IDS.find(i => this.marriedTo(i).length > 1); if (!multi) break;
       const ms = this.marriedTo(multi);
       const m = yield this.ask(this.commander, 'breakUnion', `La poligamia ya no es legal: ${NM(multi)} tiene ${ms.length} matrimonios. El Comandante elige cuál se rompe.`, ms.map((x, k) => ({ v: k, label: `Romper ${x.ideos.map(NM).join(' y ')}` })));
-      const br = ms[m]; this.marriages = this.marriages.filter(x => x !== br); br.ideos.forEach(i => this.ideos[i].ringAvailable = true);
+      const br = ms[m]; this.endMarriage(br);
       yield this.announce(null, `Divorcio (poligamia ilegal): ${br.ideos.map(NM).join(' y ')}.`);
     }
   }
@@ -374,7 +374,7 @@ P.phaseD7 = function* () {
     // desacuerdo: divorcio (F4c; imposible en matrimonios monógamos o combinados) o 1 Estrés para cada uno
     let div = false;
     if (['monogamy', 'arranged'].indexOf(this.commanderLaw()) < 0) { const d = {}; for (const i of m.ideos) d[i] = yield this.askYesNo(i, 'blissDivorce', `${NM(A)} y ${NM(B)} no se ponen de acuerdo con la Beatitudine: ¿divorciarse? (si no, cada uno toma 1 Estrés)`); div = d[A] && d[B]; }
-    if (div) { this.marriages = this.marriages.filter(x => x !== m); m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, `Divorcio de ${NM(A)} y ${NM(B)}.`); }
+    if (div) { this.endMarriage(m); yield this.announce(null, `Divorcio de ${NM(A)} y ${NM(B)}.`); }
     else { for (const i of m.ideos) this.addStress(i, 1); yield this.announce(null, `Desacuerdo conyugal: ${NM(A)} y ${NM(B)} toman 1 Estrés cada uno.`); }
   }
   // d) Dormidas

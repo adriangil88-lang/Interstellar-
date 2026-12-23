@@ -153,7 +153,7 @@ P.helmProtest = function* (what) {
     if (mar && ['monogamy', 'arranged'].indexOf(this.commanderLaw()) >= 0) continue;
     const y = yield this.askYesNo(i, 'helmProtest', `${this.ideoName(i)}: ¿protestas contra ${what} del Comandante? (provoca una elección)`);
     if (y) {
-      if (mar) { this.marriages = this.marriages.filter(m => m !== mar); mar.ideos.forEach(x => this.ideos[x].ringAvailable = true); yield this.announce(null, 'Divorcio automático (protesta contra el Comandante).'); }
+      if (mar) { this.endMarriage(mar); yield this.announce(null, 'Divorcio automático (protesta contra el Comandante).'); }
       this.needElection = 'helm'; yield* this.checkElection(); return true;
     }
   }

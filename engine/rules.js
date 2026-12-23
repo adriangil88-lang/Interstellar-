@@ -56,9 +56,15 @@ P.killCyborg = function* (c, why) {
   if (wasCmdr) { this.commanderCyb = null; this.needElection = 'commanderDied'; }
   return prevAssign;
 };
+// F4ci: al disolverse un matrimonio (muerte o divorcio) el anillo colocado vuelve a su trapecio (solo ESE anillo: con poligamia otros matrimonios usan otros anillos)
+P.endMarriage = function (m) {
+  if (!this.marriages) this.marriages = [];
+  this.marriages = this.marriages.filter(x => x !== m);
+  if (m.ring && this.ideos[m.ring]) this.ideos[m.ring].ringAvailable = true;
+};
 P.widow = function (c) {
   if (!this.marriages) this.marriages = [];
-  this.marriages = this.marriages.filter(m => !(m.cyb.indexOf(c.id) >= 0));
+  for (const m of this.marriages.slice()) if (m.cyb.indexOf(c.id) >= 0) this.endMarriage(m);
 };
 const MED_CLASS = { founder: 'hero', champion: 'hero', wispExplorer: 'explorer', galacticExplorer: 'explorer', detective: 'explorer', guardian: 'savior', watchdog: 'savior', paleBlueDot: 'broadcast', madScientist: 'scientist', panspermia: 'scientist' };
 P.medClass = function (k) { return MED_CLASS[k] || (k.startsWith('seedship_') ? 'seedship' : k); };

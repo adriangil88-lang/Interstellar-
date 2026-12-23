@@ -72,12 +72,12 @@ for (let k = 0; k < N; k++) {
 for (let k = 0; k < N; k++) {
   const g = pick(games); delete g.divorceIllegal; delete g.regulationLoop; delete g.checkElection; g.over = null; const all = Object.values(g.cyborgs); for (const c of all) c.sex = pick(['F', 'M']);
   g.commander = pick(IDS); const law = LAW[g.commander]; g.marriages = []; for (const i of IDS) g.ideos[i].ringAvailable = false;
-  const mcount = ri(0, 5); const seen = new Set(); for (let i = 0; i < mcount; i++) { const a = pick(IDS); const adj = [IDS[(IDS.indexOf(a) + 1) % 6], IDS[(IDS.indexOf(a) + 5) % 6]]; const b = pick(adj); const key = [a, b].sort().join(); if (seen.has(key)) continue; seen.add(key); const ca = pick(all), cb = pick(all.filter(c => c !== ca)); g.marriages.push({ ideos: [a, b], cyb: [ca.id, cb.id] }); }
-  const B = g.marriages.map(m => ({ ideos: m.ideos.slice(), cyb: m.cyb.slice() }));
+  const mcount = ri(0, 5); const seen = new Set(); for (let i = 0; i < mcount; i++) { const a = pick(IDS); const adj = [IDS[(IDS.indexOf(a) + 1) % 6], IDS[(IDS.indexOf(a) + 5) % 6]]; const b = pick(adj); const key = [a, b].sort().join(); if (seen.has(key)) continue; seen.add(key); const ca = pick(all), cb = pick(all.filter(c => c !== ca)); const ringC = [a, b].filter(x => !g.marriages.some(m => m.ring === x)); if (!ringC.length) continue; const rg = pick(ringC); g.marriages.push({ ideos: [a, b], cyb: [ca.id, cb.id], ring: rg }); }
+  const B = g.marriages.map(m => ({ ideos: m.ideos.slice(), cyb: m.cyb.slice(), ring: m.ring }));
   // modelo
-  let keep = B.filter(m => !(law === 'polycule') && !(law === 'heterogamy' && g.cyborgs[m.cyb[0]].sex === g.cyborgs[m.cyb[1]].sex)); const freed = new Set(); B.filter(m => keep.indexOf(m) < 0).forEach(m => m.ideos.forEach(i => freed.add(i)));
+  let keep = B.filter(m => !(law === 'polycule') && !(law === 'heterogamy' && g.cyborgs[m.cyb[0]].sex === g.cyborgs[m.cyb[1]].sex)); const freed = new Set(); B.filter(m => keep.indexOf(m) < 0).forEach(m => freed.add(m.ring));
   const lbl = m => `Romper ${m.ideos.map(i => NMS[i]).join(' y ')}`; let asks = 0;
-  if (law !== 'polygamy') for (;;) { const multi = IDS.find(i => keep.filter(m => m.ideos.indexOf(i) >= 0).length > 1); if (!multi) break; const ms = keep.filter(m => m.ideos.indexOf(multi) >= 0); const br = ms.slice().sort((a, b) => lbl(a) < lbl(b) ? 1 : -1)[0]; keep = keep.filter(m => m !== br); br.ideos.forEach(i => freed.add(i)); asks++; }
+  if (law !== 'polygamy') for (;;) { const multi = IDS.find(i => keep.filter(m => m.ideos.indexOf(i) >= 0).length > 1); if (!multi) break; const ms = keep.filter(m => m.ideos.indexOf(multi) >= 0); const br = ms.slice().sort((a, b) => lbl(a) < lbl(b) ? 1 : -1)[0]; keep = keep.filter(m => m !== br); freed.add(br.ring); asks++; }
   const answer = v => v.kind === 'breakUnion' ? v.options.slice().sort((a, b) => a.label < b.label ? 1 : -1)[0].v : v.options[0].v;
   let res; try { res = run(g.divorceIllegal(), answer); } catch (e) { chk('X-F4-excepcion', false, e.stack.split('\n').slice(0, 3).join('|')); continue; } cnt.div = (cnt.div || 0) + 1; cnt.divAsks = (cnt.divAsks || 0) + asks;
   const norm = ms => ms.map(m => m.ideos.slice().sort().join('+')).sort().join('|');

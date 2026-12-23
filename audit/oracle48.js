@@ -30,14 +30,14 @@ for (let k = 0; k < Math.max(10, N / 4); k++) {
   wakeAll(g); const cy = IDS.filter(i => g.workerOf(i).kind === 'cyborg' && !g.workerOf(i).cyb.newborn); if (cy.length < 3) continue;
   const trip = []; for (const b of cy) { const ns = adj(g, b).filter(x => cy.indexOf(x) >= 0); if (ns.length >= 2) { trip.push([ns[0], b, ns[1]]); break; } } if (!trip.length) continue;
   const [a, b, c] = trip[0]; f1b++;
-  g.marriages.push({ ideos: [a, b], cyb: [g.workerOf(a).cyb.id, g.workerOf(b).cyb.id] }); g.ideos[a].ringAvailable = false;
+  g.marriages.push({ ideos: [a, b], cyb: [g.workerOf(a).cyb.id, g.workerOf(b).cyb.id], ring: a }); g.ideos[a].ringAvailable = false;
   run(g.enforceRegulation('arranged'), q => { const o = q.options.find(x => x.v && x.v.wed && x.v.wed.indexOf(b) >= 0 && x.v.wed.indexOf(c) >= 0); return o ? o.v : q.options[0].v; });
   const mb = g.marriages.filter(m => m.ideos.indexOf(b) >= 0);
   chk('F1b-una-sola-pareja-por-Ideologia', IDS.every(i => g.marriages.filter(m => m.ideos.indexOf(i) >= 0).length <= 1), JSON.stringify(g.marriages.map(m => m.ideos)));
   chk('F1b-boda-concertada-realizada', mb.length === 1 && mb[0].ideos.indexOf(c) >= 0, JSON.stringify(g.marriages.map(m => m.ideos)));
   chk('F1b-divorcio-automatico-devuelve-anillo', g.ideos[a].ringAvailable === true, 'anillo de ' + a);
   // divorcio forzoso: ambos anillos vuelven y no queda matrimonio
-  const g2 = fresh(200 + k); g2.commander = 'authority'; g2.marriages = [{ ideos: [a, b], cyb: [1, 2] }]; g2.ideos[a].ringAvailable = false; g2.ideos[b].ringAvailable = false;
+  const g2 = fresh(200 + k); g2.commander = 'authority'; g2.marriages = [{ ideos: [a, b], cyb: [1, 2], ring: a }]; g2.ideos[a].ringAvailable = false; g2.ideos[b].ringAvailable = true;
   run(g2.enforceRegulation('arranged'), q => (q.options.find(x => x.v && x.v.div === 0) || q.options[0]).v);
   chk('F1b-divorcio-forzoso', g2.marriages.length === 0 && g2.ideos[a].ringAvailable && g2.ideos[b].ringAvailable, JSON.stringify(g2.marriages));
 }
