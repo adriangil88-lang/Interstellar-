@@ -87,6 +87,6 @@ const strip = t => (t || '').replace(/\s+/g, ' ').trim();
     }
     chk('X-sin-errores-JS', errs.length === 0, errs.slice(0, 2).join('|')); bump('partidas'); await ctx.close();
   }
-  await br.close(); chk('cobertura', (cnt.muestras || 0) >= 20 && (cnt.slots || 0) > 200 && (cnt.celdas || 0) > 100, JSON.stringify(cnt));
+  await br.close(); chk('cobertura', (cnt.muestras || 0) >= 1.5 * N && (cnt.slots || 0) > 15 * N && (cnt.celdas || 0) > 8 * N, JSON.stringify(cnt));
   console.log('cobertura', JSON.stringify(cnt)); console.log(`oracle89: ${ok} ok, ${fails} fallos`); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('ERROR', e.stack); process.exit(2); });
