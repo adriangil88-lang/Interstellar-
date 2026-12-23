@@ -8,7 +8,7 @@ const el = (t, c, h) => { const e = document.createElement(t); if (c) e.classNam
 const COL = { individuality: '#8a8a8a', freedom: '#c2185b', honor: '#e8e8e8', unity: '#f5c400', authority: '#b48ad0', equality: '#8fd4b8' };
 const NM = id => IS.IDEOS.find(i => i.id === id).name;
 const SHN = { engine: 'Motor', batteries: 'Baterías', jars: 'Jars', life: 'Soporte vital', wardens: 'Wardens' };
-let G = null, IT = null, REQ = null, L = null, tab = 'map', answers = [], opts0 = null, lastSeat = null, handoffOK = true, mapSel = null;
+let endDone = false; let G = null, IT = null, REQ = null, L = null, tab = 'map', answers = [], opts0 = null, lastSeat = null, handoffOK = true, mapSel = null;
 const img = (k, cls) => { const s = A[k]; return s ? `<img class="${cls || ''}" src="${s}" draggable="false">` : ''; };
 const cardKey = c => c.id && c.id.startsWith('ISED') ? 'earth:' + c.id : 'card:' + c.id;
 function cybImg(c) {
@@ -59,7 +59,7 @@ function setupScreen() {
 
 // ---------- Partida ----------
 function startGame(opts, replay) {
-  opts0 = opts; answers = []; G = new IS.Game({ seed: opts.seed, players: opts.players, ai: opts.ai, combined: opts.combined, forward: opts.forward }); G.maxDozyears = 200; L = new IS.Learner({ eps: 0.02 });
+  opts0 = opts; answers = []; endDone = false; G = new IS.Game({ seed: opts.seed, players: opts.players, ai: opts.ai, combined: opts.combined, forward: opts.forward }); G.maxDozyears = 200; L = new IS.Learner({ eps: 0.02 });
   IT = G.play(); buildShell(); L.traj = [];
   let r = IT.next(); let idx = 0;
   // Reproducción de una partida guardada (por índices de opción)
@@ -93,7 +93,7 @@ function pump(r) {
   REQ = null;
   if (G.result || G.over) { render(); learnEnd(); }
 }
-function learnEnd() { try { L.finish(IS.rewardOf(G)); } catch (e) {} localStorage.removeItem('interstellar_save'); }
+function learnEnd() { if (endDone) return; endDone = true; try { L.finish(IS.rewardOf(G)); } catch (e) {} try { localStorage.removeItem('interstellar_save'); } catch (e) {} }
 function answer(v, idx) {
   const q = REQ; REQ = null;
   if (q.t === 'choose') answers.push(idx);
@@ -245,7 +245,7 @@ function stackPopup(ids) {
 }
 function renderSheet() {
   const sh = $('#sheet'); const q = REQ;
-  if (G.result || G.over) { sh.classList.remove('hide'); sh.innerHTML = `<div class="end"><h2>Fin de la partida</h2><p>${G.log.slice(-1)[0] ? G.log.slice(-1)[0].text : ''}</p><button class="big" onclick="IS_UI.menu()">Menú</button></div>`; return; }
+  if (G.result || G.over) { learnEnd(); sh.classList.remove('hide'); sh.innerHTML = `<div class="end"><h2>Fin de la partida</h2><p>${G.log.slice(-1)[0] ? G.log.slice(-1)[0].text : ''}</p><button class="big" onclick="IS_UI.menu()">Menú</button></div>`; return; }
   if (!q) { sh.classList.add('hide'); return; }
   const seat = q.t === 'announce' ? (q.who != null ? G.mats[q.who].controlledBy : G.commanderSeat()) : seatOf(q);
   // paso de mesa entre humanos
