@@ -356,7 +356,7 @@ P.phaseD2 = function* () {
   const cmd = this.commander; if (!cmd) return;
   const done = yield* this.regulationLoop();
   // Protestas -> elección motinosa (D2b)
-  const protested = [];
+  const protested = []; let mutiny = false;
   for (const r of done) {
     if (!r.target || r.target === cmd || protested.indexOf(r.target) >= 0) continue;
     const t = r.target; protested.push(t);
@@ -367,12 +367,12 @@ P.phaseD2 = function* () {
     if (pr) {
       this.addStress(t, 1);
       if (mar) { this.marriages = this.marriages.filter(m => m !== mar); this.ideos[mar.ideos[0]].ringAvailable = true; this.ideos[mar.ideos[1]].ringAvailable = true; yield this.announce(null, 'Divorcio automático: el protestante estaba casado con el Comandante.'); }
-      yield this.announce(t, `${IDEO_NAME(t)} protesta: +1 Estrés. Elección por motín.`);
-      this.needElection = 'mutiny';
-      yield* this.checkElection();
-      break;
+      yield this.announce(t, `${IDEO_NAME(t)} protesta: +1 Estrés. Habrá elección por motín al final de la Fase.`);
+      mutiny = true;
     }
   }
+  // F3a: «un'elezione si verifica alla fine di ogni fase in cui ... c'è un ammutinamento» (una sola elección aunque protesten varias Ideologías)
+  if (mutiny) { this.needElection = 'mutiny'; yield* this.checkElection(); }
 };
 // Efectos de cada regulación (F1). Devuelve {target} si hubo reasignación/confiscación.
 P.enforceRegulation = function* (reg) {

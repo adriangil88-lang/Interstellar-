@@ -753,7 +753,7 @@ P.phaseD2 = function* () {
   const cmd = this.commander; if (!cmd) return;
   const done = yield* this.regulationLoop();
   // Protestas -> elección motinosa (D2b)
-  const protested = [];
+  const protested = []; let mutiny = false;
   for (const r of done) {
     if (!r.target || r.target === cmd || protested.indexOf(r.target) >= 0) continue;
     const t = r.target; protested.push(t);
@@ -764,12 +764,12 @@ P.phaseD2 = function* () {
     if (pr) {
       this.addStress(t, 1);
       if (mar) { this.marriages = this.marriages.filter(m => m !== mar); this.ideos[mar.ideos[0]].ringAvailable = true; this.ideos[mar.ideos[1]].ringAvailable = true; yield this.announce(null, 'Divorcio automático: el protestante estaba casado con el Comandante.'); }
-      yield this.announce(t, `${IDEO_NAME(t)} protesta: +1 Estrés. Elección por motín.`);
-      this.needElection = 'mutiny';
-      yield* this.checkElection();
-      break;
+      yield this.announce(t, `${IDEO_NAME(t)} protesta: +1 Estrés. Habrá elección por motín al final de la Fase.`);
+      mutiny = true;
     }
   }
+  // F3a: «un'elezione si verifica alla fine di ogni fase in cui ... c'è un ammutinamento» (una sola elección aunque protesten varias Ideologías)
+  if (mutiny) { this.needElection = 'mutiny'; yield* this.checkElection(); }
 };
 // Efectos de cada regulación (F1). Devuelve {target} si hubo reasignación/confiscación.
 P.enforceRegulation = function* (reg) {
@@ -1044,19 +1044,22 @@ P.votesOf = function (seat) {
 P.checkElection = function* () {
   if (!this.needElection) return;
   const why = this.needElection; this.needElection = null;
+  // F3: «Un candidato può essere qualsiasi Cyborg Risvegliato» (en la plancia y no recién nacido); no hace falta elección si hay uno solo
+  const cybsOf = i => this.ideoCyborgs(i).filter(c => c.loc === 'slot' && !c.newborn);
   const cands = this.awakeIdeos();
-  if (cands.length === 0) { yield this.announce(null, 'Nadie despierto: no hay elección (nave fantasma).'); this.commander = null; return; }
-  let winnerIdeo;
+  const awakeC = cands.reduce((a, i) => a.concat(cybsOf(i)), []);
+  if (awakeC.length === 0) { yield this.announce(null, 'Nadie despierto: no hay elección (nave fantasma).'); this.commander = null; return; }
+  let winnerCyb;
   const seatsWith = [...new Set(cands.map(i => this.mats[i].controlledBy))];
-  const wo = cands.find(i => { const c = this.awakeCyborg(i); return c && c.id === 'wophe' && this.wisdomActive('wophe'); });
-  if (cands.length === 1) winnerIdeo = cands[0];
-  else if (wo) { winnerIdeo = wo; yield this.announce(wo, 'Sabiduría de Wophe: gana siempre las elecciones.'); }
+  const woC = awakeC.find(c => c.id === 'wophe' && this.wisdomActive('wophe'));
+  if (awakeC.length === 1) winnerCyb = awakeC[0];
+  else if (woC) { winnerCyb = woC; yield this.announce(woC.ideo, 'Sabiduría de Wophe: gana siempre las elecciones.'); }
   else {
     yield this.announce(null, `Elección de Comandante (${why === 'mutiny' ? 'motín' : 'muerte del Comandante'}). Cada jugador, despierto o dormido, entrega TODOS sus votos señalando a un jugador que controle un candidato.`);
     const tally = {};
     for (const p of this.players) {
       const v = this.votesOf(p.seat);
-      const opts = seatsWith.map(s => ({ v: s, label: `Jugador ${s + 1} (${cands.filter(i => this.mats[i].controlledBy === s).map(i => NM(i) + ': ' + this.awakeCyborg(i).name).join(', ')})` }));
+      const opts = seatsWith.map(s => ({ v: s, label: `Jugador ${s + 1} (${cands.filter(i => this.mats[i].controlledBy === s).map(i => NM(i) + ': ' + cybsOf(i).map(c => c.name).join('/')).join(', ')})` }));
       const who = this.commander && this.mats[this.commander].controlledBy === p.seat ? this.commander : p.ideos[0];
       const pick = yield this.ask(who, 'vote', `Elección: señala con el dedo a un candidato. Tienes ${v} voto(s).`, opts, { seat: p.seat, votes: v });
       tally[pick] = (tally[pick] || 0) + v;
@@ -1065,18 +1068,21 @@ P.checkElection = function* () {
     const tied = seatsWith.filter(s => (tally[s] || 0) === max);
     if (tied.length > 1) {
       // empate: el candidato empatado con menor Número de Orden de Pulso
-      const tc = cands.filter(i => tied.indexOf(this.mats[i].controlledBy) >= 0);
-      winnerIdeo = tc.sort((a, b) => IDEO_IDS.indexOf(a) - IDEO_IDS.indexOf(b))[0];
+      const tc = cands.filter(i => tied.indexOf(this.mats[i].controlledBy) >= 0).sort((a, b) => IDEO_IDS.indexOf(a) - IDEO_IDS.indexOf(b))[0];
+      const cs = cybsOf(tc);
+      winnerCyb = cs.length === 1 ? cs[0] : this.cyborgs[yield this.ask(tc, 'newCommander', 'Empate: ganas por Número de Orden de Pulso; elige a tu Cyborg Comandante.', cs.map(c => ({ v: c.id, label: NM(c.ideo) + ' · ' + c.name })))];
     } else {
-      const seat = tied[0]; const mine = cands.filter(i => this.mats[i].controlledBy === seat);
-      winnerIdeo = mine.length === 1 ? mine[0] : yield this.ask(mine[0], 'newCommander', 'Has ganado la elección: elige a tu Cyborg Comandante.', mine.map(i => ({ v: i, label: NM(i) + ' · ' + this.awakeCyborg(i).name })));
+      // el jugador con más votos elige al nuevo Comandante entre los Cyborgs Despiertos que controla
+      const seat = tied[0]; const mine = cands.filter(i => this.mats[i].controlledBy === seat).reduce((a, i) => a.concat(cybsOf(i)), []);
+      winnerCyb = mine.length === 1 ? mine[0] : this.cyborgs[yield this.ask(mine[0].ideo, 'newCommander', 'Has ganado la elección: elige a tu Cyborg Comandante.', mine.map(c => ({ v: c.id, label: NM(c.ideo) + ' · ' + c.name })))];
     }
   }
+  const winnerIdeo = winnerCyb.ideo;
   // e) transferencia de estrellas
   const old = this.commander;
   if (old) this.mats[old].shadows.star = false;
-  this.commander = winnerIdeo; this.commanderCyb = this.awakeCyborg(winnerIdeo).id; this.mats[winnerIdeo].shadows.star = true;
-  yield this.announce(winnerIdeo, `${this.awakeCyborg(winnerIdeo).name} (${NM(winnerIdeo)}) es el nuevo Comandante.`);
+  this.commander = winnerIdeo; this.commanderCyb = winnerCyb.id; this.mats[winnerIdeo].shadows.star = true;
+  yield this.announce(winnerIdeo, `${winnerCyb.name} (${NM(winnerIdeo)}) es el nuevo Comandante.`);
   // f) la Agenda del Comandante sigue en su mano (pasa al nuevo si aún la tiene)
   // g) Mandato democrático (solo tras un motín): cancelar regulaciones y aplicar nuevas, sin posibilidad de motín
   if (why === 'mutiny') {
@@ -1092,11 +1098,20 @@ P.divorceIllegal = function* () {
   for (const m of this.marriages) {
     let illegal = false;
     if (law === 'polycule') illegal = true;
-    else if (law === 'heterogamy') { const a = this.cyborgs[m.cyb[0]], b = this.cyborgs[m.cyb[1]]; illegal = a.sex === b.sex; }
-    else if (law !== 'polygamy' && (this.marriedTo(m.ideos[0]).length > 1 || this.marriedTo(m.ideos[1]).length > 1)) illegal = true;
+    else if (law === 'heterogamy') { const a = this.cyborgs[m.cyb[0]], b = this.cyborgs[m.cyb[1]]; illegal = !!(a && b && a.sex === b.sex); }
     if (illegal) { m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, `Divorcio automático (ilegal): ${m.ideos.map(NM).join(' y ')}.`); } else keep.push(m);
   }
   this.marriages = keep;
+  // F4b: «il matrimonio con più di un partner è permesso solo durante la poligamia, e se la poligamia non è più legale, il Comandante sceglie quali unioni poligame sono rotte»
+  if (law !== 'polygamy') {
+    for (let g = 0; g < 12; g++) {
+      const multi = IDEO_IDS.find(i => this.marriedTo(i).length > 1); if (!multi) break;
+      const ms = this.marriedTo(multi);
+      const m = yield this.ask(this.commander, 'breakUnion', `La poligamia ya no es legal: ${NM(multi)} tiene ${ms.length} matrimonios. El Comandante elige cuál se rompe.`, ms.map((x, k) => ({ v: k, label: `Romper ${x.ideos.map(NM).join(' y ')}` })));
+      const br = ms[m]; this.marriages = this.marriages.filter(x => x !== br); br.ideos.forEach(i => this.ideos[i].ringAvailable = true);
+      yield this.announce(null, `Divorcio (poligamia ilegal): ${br.ideos.map(NM).join(' y ')}.`);
+    }
+  }
 };
 
 // ---------- Tablas (notes 12) ----------
