@@ -163,7 +163,7 @@ const EFFECT = {
   ISE08: function* () { this.gooPassive = { dozyear: this.dozyear }; yield this.announce(null, 'Este Dozyear el Goo no puede matar ni comer.'); },
   ISE09: function* (ch) { yield* this.takeNuggetFrom(ch, true, true); },
   ISB01: function* () { const n = this.addNuggetToBow(); if (n) yield this.announce(null, 'Un Nugget del Cosmos pasa a la proa.'); },
-  ISB02: function* () { yield* this.snapshotRange(10); },
+  ISB02: function* (ch) { yield* this.snapshotRange(10, ch); },
   ISB03: function* (ch) { yield* this.slenderPick(ch); },
   ISL08: function* (ch) { yield* this.slenderPick(ch); },
   ISB04: function* () { this.ship.charge = 6; yield this.announce(null, 'Baterías cargadas a 6.'); },

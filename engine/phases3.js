@@ -134,7 +134,7 @@ P.doTask = function* (id, a) {
       if (!this.ship.bow.length) { yield* fail(this, 'no hay Nuggets en la proa'); return; }
       this.discharge(cost); const i = this.ship.bow.length === 1 ? 0 : yield this.ask(id, 'prospect', 'Elige un Nugget de la proa:', this.ship.bow.map((n, k) => ({ v: k, label: 'Nugget ' + (k + 1) + (n.flipped ? ' (' + n.val + ')' : '') })));
       const n = this.ship.bow.splice(i, 1)[0]; this.mats[id].shadows.nuggets.push(n);
-      yield this.announce(id, `${NM(id)} reclama un Nugget${n.flipped ? ' (' + n.val + ')' : ''}. Lo examina en privado: ${n.val}.`, { private: id });
+      yield this.announce(id, `${NM(id)} reclama un Nugget${n.flipped ? ' (' + n.val + ')' : ''}. Lo examina en privado: ${n.val}.`, { private: id, publicText: `${NM(id)} reclama un Nugget y lo examina en privado.` });
       return;
     }
     case 'dustbug': {
@@ -217,14 +217,26 @@ P.exploreStar = function* (starNode, opts) {
   this.explored[starNode] = rec;
   if (!rec.slots.length) return rec;   // I1: «una exploración se verifica si hay pianeti inesplorati»: Sol (planetas fijos) no tiene fichas que revelar, no hay exploración que anunciar
   yield this.announce(null, `Exploración de ${this.starName(starNode)}: se revelan las fichas de planeta.${this.chitsPlaceholder ? ' (¡Fichas PROVISIONALES!)' : ''}`, { star: starNode });
+  // I2c / glosario «Peep»: cada ficha con lupa revelada de un planeta que EXISTE (regla de coppia I6a) da una Sbirciata a quien explora (dueño del Ultraligero, Ingeniero Jefe o Comandante), con o sin Medalla.
+  const peeker = opts.peeker || this.helmIdeo();
+  for (const sl of rec.slots) if (sl.water.glass && this.glassValid(starNode, sl)) yield* this.peekNugget(peeker, 'Sbirciata (ficha con lupa)');
   return rec;
 };
-P.snapshotRange = function* (d) {
-  for (const n of this.within(this.ship.pos, d)) if (this.nodeType(n) === 'star') yield* this.exploreStar(n, { noMedal: true });
+// Sbirciata / Peep (glosario, D5j, I2c): el que sbircia mira EN PRIVADO el lado de UNA Pepita sin voltear que esté en la proa o en OTRA plancia (nunca en el Cosmo ni en su propia plancia); la Pepita sigue sin voltear.
+// Quién elige la Pepita lo decide el jugador (el glosario dice «permite mirar»; el ejemplo Quantum Computing: «sbirciar una de las dos Pepitas de proa»).
+P.peekableNuggets = function (ideo) { const out = []; for (const n of this.ship.bow) if (!n.flipped) out.push({ n, where: 'proa' }); for (const i of IDEO_IDS) if (i !== ideo) for (const n of this.mats[i].shadows.nuggets) if (!n.flipped) out.push({ n, where: 'plancha de ' + NM(i) }); return out; };
+P.peekNugget = function* (ideo, why) {
+  if (!ideo) return null; const c = this.peekableNuggets(ideo); if (!c.length) { yield this.announce(ideo, `${why}: no hay Pepitas sin voltear fuera del Cosmo que sbirciar.`); return null; }
+  let pk = c[0]; if (c.length > 1) { const u = yield this.ask(ideo, 'peek', `${why}: elige la Pepita que sbirciar (se te mostrará en privado).`, c.map(x => ({ v: x.n.uid, label: `Pepita en ${x.where}` }))); pk = c.find(x => x.n.uid === u) || c[0]; }
+  pk.n.seenBy = pk.n.seenBy || []; if (pk.n.seenBy.indexOf(ideo) < 0) pk.n.seenBy.push(ideo);
+  yield this.announce(ideo, `${why}: ${NM(ideo)} mira en privado la Pepita en ${pk.where}: ${pk.n.val}.`, { private: ideo, publicText: `${why}: ${NM(ideo)} mira en privado una Pepita en ${pk.where}.` }); return pk.n;
+};
+P.snapshotRange = function* (d, peeker) {
+  for (const n of this.within(this.ship.pos, d)) if (this.nodeType(n) === 'star') yield* this.exploreStar(n, { noMedal: true, peeker });
 };
 // Medallones del Wisp (I2): Explorador Wisp / Galáctico / Detective
 P.wispExplore = function* (w, starNode, atSunlens, sunlensNode) {
-  const rec = starNode != null ? yield* this.exploreStar(starNode) : null;
+  const rec = starNode != null ? yield* this.exploreStar(starNode, { peeker: w.ideo }) : null;
   if (rec) {
     // I2a: el Explorador (Ultraligero) exige revelar al menos una ficha de planeta nueva de un planeta que EXISTE (I5b, I6a)
     // I2c: Detective = ficha con lupa de un planeta que existe (diamante/hierro/sirena según el tipo; regla de coppia I6a)
@@ -421,7 +433,7 @@ P.onEnterSpace = function* (n, o) {
       if (ok) { this.discharge(1); this.setSpeed(sh.speed - 1); yield* this.plasmaRoll(4, 'Oort icebraking'); this.mustContinue = true; }
     }
   }
-  if (t === 'amat' && this.helmIdeo()) { const nug = this.ship.bow.concat(...IDEO_IDS.filter(i => i !== this.helmIdeo()).map(i => this.mats[i].shadows.nuggets)).filter(x => !x.flipped); if (nug.length) { const pk = nug[Math.floor(this.rand() * nug.length)]; yield this.announce(this.helmIdeo(), `Chorro Amat: el Comandante mira en privado un Nugget: ${pk.val}.`, { private: this.helmIdeo() }); } }
+  if (t === 'amat' && this.helmIdeo()) { yield* this.peekNugget(this.helmIdeo(), 'Chorro Amat (D5j)'); }
   if (t === 'star' && o.final && sh.speed > 0 && this.nodeType(n) === 'star' && this.hasSubstar(n) && this.canDischarge(1) && this.hasBatteries()) {
     const ok = yield this.askYesNo(this.helmIdeo(), 'fryby', 'Fryby: ¿descargar baterías 1 paso y sumergirte en la Substar para decelerar 1 (riesgo de plasma)?');
     if (ok) { this.discharge(1); this.setSpeed(sh.speed - 1); yield* this.plasmaRoll(5, 'Fryby'); }

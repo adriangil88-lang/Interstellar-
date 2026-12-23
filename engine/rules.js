@@ -9,7 +9,8 @@ const P = Game.prototype;
 // ---------- Protocolo de decisiones ----------
 // options: [{v, label}]; el driver responde con el valor v elegido. who = ideología que decide (o null = el motor/Comandante).
 P.ask = function (who, kind, prompt, options, meta) { return { t: 'choose', who, kind, prompt, options, meta: meta || {} }; };
-P.announce = function (who, text, meta) { this.say(text); return { t: 'announce', who, text, meta: meta || {} }; };
+// Un aviso PRIVADO (meta.private = ideología que lo ve) no debe filtrar su contenido en el registro público (G.log, pestaña «Registro»): ahí solo va meta.publicText.
+P.announce = function (who, text, meta) { this.say(meta && meta.private ? (meta.publicText || 'Alguien mira información privada.') : text); return { t: 'announce', who, text, meta: meta || {} }; };
 P.askYesNo = function (who, kind, prompt, meta) { return this.ask(who, kind, prompt, [{ v: true, label: 'Sí' }, { v: false, label: 'No' }], meta); };
 // Quién decide por una ideología: el jugador que la controla.
 P.deciderSeat = function (ideo) { return ideo == null ? this.commanderSeat() : this.mats[ideo].controlledBy; };
