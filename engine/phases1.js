@@ -168,11 +168,11 @@ P.d1Options = function (ideo) {
   }
   // c) Workcells en cualquier playmat
   for (const id of IDEO_IDS) for (const wc of this.wcsOnMat(id)) opts.push({ v: { k: 'wc', uid: wc.uid }, label: `Workcell ${wc.t} (${id})`, card: wc });
-  // d) Celdas de mantenimiento y de Goo
+  // d) Celdas de mantenimiento y de Goo (E2e: «Solo Avatar»: la cella Decantare no se ofrece a un Cyborg)
   for (let bi = 0; bi < this.ship.bps.length; bi++) {
     const bp = this.ship.bps[bi];
     if (bp.goo) { opts.push({ v: { k: 'goo', shape: bp.shape }, label: `Celda de Goo (${bp.shape})` }); continue; }
-    for (const cell of this.maintCells(bp)) if (!cell.worker || this.isLongWorker(ideo)) opts.push({ v: { k: 'maint', shape: bp.shape, cell: cell.id }, label: `Mantenimiento ${bp.shape}: ${cell.name}` });
+    for (const cell of this.maintCells(bp)) if ((!cell.worker || this.isLongWorker(ideo)) && !(cell.id === 'decant' && isCyb)) opts.push({ v: { k: 'maint', shape: bp.shape, cell: cell.id }, label: `Mantenimiento ${bp.shape}: ${cell.name}` });
   }
   // Escudos en proa: celdas Jettison / EM
   for (const sh of this.ship.shields) for (const cell of this.shieldCells(sh)) if (!cell.worker || this.isLongWorker(ideo)) opts.push({ v: { k: 'maint', shape: 'shield', color: sh.color, cell: cell.id }, label: `Escudo ${sh.color}: ${cell.name}` });
