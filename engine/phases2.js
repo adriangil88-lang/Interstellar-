@@ -172,7 +172,8 @@ P.workcellRoll = function* (job) {
     for (const r of rewardTo) if (this.grantAug(r.id, shape)) yield this.announce(r.id, `${NM(r.id)} gana un Aumento de «${shape}».`);
     yield* this.checkPosthumanByAug();
     // Impacto (puede declinarse)
-    const doIt = yield this.askYesNo(chief, 'performImpact', `${NM(chief)} es el Ingeniero Jefe de «${card.t}». ¿Ejecutar el impacto?`);
+    // E6: los resultados de un experimento temerario (Workcell con Pepita «por investigar») NO pueden ser negados por el Ingeniero Jefe.
+    const doIt = card.nugget ? true : yield this.askYesNo(chief, 'performImpact', `${NM(chief)} es el Ingeniero Jefe de «${card.t}». ¿Ejecutar el impacto?`);
     if (doIt) { yield* this.applyCardEffect(card, chief, { rolls, workcell: f }); impactDone = true; }
     // Éxito de Workcell con cúpula de radio (H1k)
     yield* this.launchRadio(card);

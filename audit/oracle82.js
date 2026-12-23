@@ -72,7 +72,7 @@ for (let k = 0; k < N; k++) {
   if (succ.length > 1) { chk('H1f-con-empate-decide-el-dueno-del-playmat-entre-los-que-tuvieron-exito', !!chiefAsk && chiefAsk.who === mat && chiefAsk.options.length === succ.length && chiefAsk.options.every(o => succ.indexOf(o.v) >= 0), chiefAsk ? chiefAsk.who + '/' + mat : 'sin pregunta'); bump('Wtie'); } else chk('H1f-sin-empate-no-se-pregunta-por-el-Jefe', !chiefAsk, '');
   const chief = succ.length === 1 ? succ[0] : (chiefAsk ? chiefAsk._c : null);
   if (total) {
-    chk('H1f-el-impacto-se-ejecuta-una-sola-vez-y-solo-si-el-Jefe-lo-acepta', rec.impact.length === (ansImpact ? 1 : 0) && (!ansImpact || rec.impact[0] === chief), `${rec.impact} ${ansImpact} ${chief}`);
+    { const must = card.nugget ? true : ansImpact; /* E6: el Jefe no puede negar un experimento temerario */ chk('H1f-el-impacto-se-ejecuta-una-sola-vez-y-solo-si-el-Jefe-lo-acepta-(E6:-en-un-experimento-temerario-siempre)', rec.impact.length === (must ? 1 : 0) && (!must || rec.impact[0] === chief), `${rec.impact} ${ansImpact} ${chief}`); }
     chk('H1k-la-cupula-de-radio-sale-con-el-exito-aunque-se-decline-el-impacto', rec.radio === 1, `${rec.radio}`);
   } else chk('H1-fracaso-sin-impacto-ni-cupula-ni-recompensa', rec.impact.length === 0 && rec.radio === 0 && r.asked.every(v => v.kind !== 'performImpact'), '');
   // recompensas

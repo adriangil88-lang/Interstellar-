@@ -184,13 +184,15 @@ P.deployZeppelins = function* (id) {
   if (avail.length) { const sel = yield this.ask(id, 'addShield', 'Zepelines: ¿qué Escudo añadir a la proa?', avail.map(i => ({ v: i, label: 'Escudo ' + NM(i) }))); this.ship.shields.push({ color: sel }); this.unbustSlot(sel, 2); yield this.announce(sel, `Escudo ${NM(sel)} a la proa.`); }
   return true;
 };
+// I4h / E2b: «un pianeta Riccioli d'oro DISABITATO»: la Tierra (planeta fijo de Sol) es un mundo habitado, no cuenta.
+P.hasUninhabitedGoldilocks = function (n) { const s = this.systemOf(n); return !!s && (s.slots || []).some(sl => sl.some(w => /^gold/.test(w[0]))) && !this.isInhabited(n); };
 P.moveDustbug = function* (id) {
-  const near = this.within(this.ship.pos, 4).filter(n => { const t = this.nodeType(n); return t === 'lic' || (t === 'star' && (this.isHazard(n) || (this.hasGoldilocks(n) && !this.isInhabited(n)))); });
+  const near = this.within(this.ship.pos, 4).filter(n => { const t = this.nodeType(n); return t === 'lic' || (t === 'star' && (this.isHazard(n) || this.hasUninhabitedGoldilocks(n))); });
   if (!near.length) { yield this.announce(id, 'No hay destino válido para el Dustbug.'); return; }
   const dest = yield this.ask(id, 'dustbug', 'Coloca un Dustbug (a ≤4 espacios):', near.map(n => ({ v: n, label: (this.starName(n) || 'LIC') + ' (' + n + ')', node: n })));
   const bug = this.dustbugs.find(b => b.pos == null) || this.dustbugs[0]; bug.pos = dest;
   // Panspermia: primer Dustbug en una Goldilocks deshabitada
-  if (this.nodeType(dest) === 'star' && this.hasGoldilocks(dest) && !this.medallions.panspermia) { yield* this.medalAnnounce('panspermia', id, `${NM(id)} recibe el Medallón Panspermia.`); }
+  if (this.nodeType(dest) === 'star' && this.hasUninhabitedGoldilocks(dest) && !this.medallions.panspermia) { yield* this.medalAnnounce('panspermia', id, `${NM(id)} recibe el Medallón Panspermia.`); }
   yield this.announce(null, 'Dustbug colocado en ' + (this.starName(dest) || 'una LIC') + '.');
 };
 P.isInhabited = function (n) { return (this.adamEve || []).some(p => p.star === n); };
