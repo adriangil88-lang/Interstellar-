@@ -271,7 +271,7 @@ P.worldInfo = function (starNode, slotIdx, wi, party) {
     if (air.kind === 'none') return { kind: 'none', habitable: false, reason: 'Sin Goldilocks' };
     const h = this.hydration(starNode, slotIdx, w[1]);
     let ok;
-    if (air.kind === 'living') ok = h >= 2; else { const rs = this.rightStuff(); const need = air.need || { goo: 0, nug: 0 }; ok = h >= 2 && rs.goo >= need.goo && rs.nug >= need.nug; }
+    if (air.kind === 'living') ok = h >= 2; else { const rs = this.rightStuff(); const need = air.need || { goo: 0, nug: 0 }; ok = h >= 2 && rs.goo >= need.goo && (this.dozyearFlags.arrivalNoNuggets || rs.nug >= need.nug); }   // ISJ05: la Llegada de este Dozyear no necesita Pepitas
     if (habF === 'waterworld' && h >= 3) ok = true;
     if (habF === 'flare' && sys.hazard === 'flare') ok = true; if (habF === 'debris' && sys.hazard === 'debris') ok = true;
     return { kind: 'gold', habitable: ok, hydration: h, air, reason: ok ? 'Habitable' : (h < 2 ? 'Desierto (hidratación ' + h + ')' : 'Falta lo necesario (Goo/Nuggets)') };
