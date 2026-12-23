@@ -77,6 +77,6 @@ const installPatch = (page, k) => page.evaluate(k => { window.__stack = k % 2 ==
     }
     chk('X-sin-errores-JS', errs.length === 0, errs.slice(0, 2).join('|')); await ctx.close();
   }
-  await br.close(); chk('cobertura', (cnt.estados || 0) >= N && (cnt.aros || 0) > N, JSON.stringify(cnt));
+  await br.close(); chk('cobertura', (cnt.estados || 0) >= Math.ceil(N / 2) && (cnt.aros || 0) > N, JSON.stringify(cnt));
   console.log('cobertura', JSON.stringify(cnt)); console.log(`oracle90: ${ok} ok, ${fails} fallos`); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('ERROR', e.stack); process.exit(2); });

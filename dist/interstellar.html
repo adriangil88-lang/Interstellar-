@@ -2614,10 +2614,17 @@ function buildShell() {
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; render(); } };
 }
 // ---------- Pantalla inicial ----------
-function setupScreen() {
+const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
+// Validación de una partida guardada (puede estar dañada o ser de otra versión): devuelve {opts, answers} o null
+function parseSave(txt) {
+  try { const o = JSON.parse(txt); if (!o || typeof o !== 'object' || !o.opts || typeof o.opts !== 'object' || !Array.isArray(o.answers)) return null; const op = o.opts;
+    if (!Number.isInteger(op.players) || op.players < 1 || op.players > 6 || !Array.isArray(op.ai) || !op.ai.every(x => Number.isInteger(x) && x >= 0 && x < op.players) || typeof op.seed !== 'number' || !isFinite(op.seed)) return null;
+    if (o.answers.length > 200000 || !o.answers.every(x => Number.isInteger(x) && x >= 0)) return null; return { opts: op, answers: o.answers }; } catch (e) { return null; }
+}
+function setupScreen(msg) {
   document.body.innerHTML = '';
   const d = el('div', 'setup');
-  const saved = localStorage.getItem('interstellar_save');
+  let saved = store.get('interstellar_save'); if (saved && !parseSave(saved)) { store.del('interstellar_save'); saved = null; msg = msg || 'La partida guardada estaba dañada y se ha descartado.'; }
   const lr = new IS.Learner();
   d.innerHTML = `<h1>INTERSTELLAR</h1><p class="sub">Exodus — una misión a las estrellas</p>
   <label>Jugadores (1–6)<select id="np">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === 2 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -2627,13 +2634,13 @@ function setupScreen() {
   ${saved ? '<button id="cont" class="big alt">Continuar partida guardada</button>' : ''}
   <div class="ai"><b>IA adaptativa</b><br>Partidas aprendidas: <span id="ng">${lr.games}</span> · rasgos: ${Object.keys(lr.w).length}<br>
   <button id="train">Entrenar IA (10 partidas de autojuego)</button> <button id="reset">Borrar aprendizaje</button><div id="tp"></div></div>
-  <p class="warn">${DATA && window.INTERSTELLAR_CHITS && window.INTERSTELLAR_CHITS.placeholder ? '⚠ Las fichas de planeta son PROVISIONALES (faltan sus datos reales).' : ''}</p>`;
+  <p class="warn">${msg ? msg + '<br>' : ''}${DATA && window.INTERSTELLAR_CHITS && window.INTERSTELLAR_CHITS.placeholder ? '⚠ Las fichas de planeta son PROVISIONALES (faltan sus datos reales).' : ''}</p>`;
   document.body.appendChild(d);
   const seats = () => { const n = +$('#np').value; $('#seats').innerHTML = Array.from({ length: n }, (_, i) => `<label>Asiento ${i + 1}<select data-s="${i}"><option value="h">Humano</option><option value="a" ${i > 0 ? 'selected' : ''}>IA</option></select></label>`).join(''); };
   $('#np').onchange = seats; seats();
   $('#go').onclick = () => { const n = +$('#np').value; const ai = []; document.querySelectorAll('#seats select').forEach(s => { if (s.value === 'a') ai.push(+s.dataset.s); }); const sd = $('#seed').value; startGame({ players: n, ai, seed: sd ? +sd : (Math.random() * 1e9) | 0 }, []); };
-  if ($('#cont')) $('#cont').onclick = () => { const s = JSON.parse(saved); startGame(s.opts, s.answers); };
-  $('#reset').onclick = () => { localStorage.removeItem('interstellar_ai_v1'); setupScreen(); };
+  if ($('#cont')) $('#cont').onclick = () => { const s = parseSave(saved); if (!s) { store.del('interstellar_save'); return setupScreen('La partida guardada estaba dañada y se ha descartado.'); } startGame(s.opts, s.answers); };
+  $('#reset').onclick = () => { store.del('interstellar_ai_v1'); setupScreen(); };
   $('#train').onclick = () => {
     const learner = new IS.Learner({ eps: 0.1 }); let i = 0; const N = 10;
     const step = () => { if (i >= N) { $('#tp').textContent = 'Listo.'; $('#ng').textContent = learner.games; return; }
@@ -2647,12 +2654,14 @@ function startGame(opts, replay) {
   opts0 = opts; answers = []; endDone = false; viewer = null; lastSeat = null; G = new IS.Game({ seed: opts.seed, players: opts.players, ai: opts.ai, combined: opts.combined, forward: opts.forward }); G.maxDozyears = 200; L = new IS.Learner({ eps: 0.02 });
   IT = G.play(); buildShell(); L.traj = [];
   let r = IT.next(); let idx = 0;
-  // Reproducción de una partida guardada (por índices de opción)
-  while (!r.done && idx < replay.length) {
-    const q = r.value; let ans;
-    if (q.t === 'choose') { ans = q.options[replay[idx]].v; answers.push(replay[idx]); idx++; }
-    r = IT.next(ans);
-  }
+  // Reproducción de una partida guardada (por índices de opción). Si no encaja con esta versión del motor se descarta con un aviso.
+  try {
+    while (!r.done && idx < replay.length) {
+      const q = r.value; let ans;
+      if (q.t === 'choose') { if (!q.options[replay[idx]]) throw new Error('respuesta guardada fuera de rango'); ans = q.options[replay[idx]].v; answers.push(replay[idx]); idx++; }
+      r = IT.next(ans);
+    }
+  } catch (e) { store.del('interstellar_save'); return setupScreen('La partida guardada no es compatible con esta versión y se ha descartado.'); }
   pump(r);
 }
 function seatOf(q) { return IS.seatOfRequest(G, q); }
@@ -2678,7 +2687,7 @@ function pump(r) {
   REQ = null;
   if (G.result || G.over) { render(); learnEnd(); }
 }
-function learnEnd() { if (endDone) return; endDone = true; try { L.finish(IS.rewardOf(G)); } catch (e) {} try { localStorage.removeItem('interstellar_save'); } catch (e) {} }
+function learnEnd() { if (endDone) return; endDone = true; try { L.finish(IS.rewardOf(G)); } catch (e) {} store.del('interstellar_save'); }
 function answer(v, idx) {
   const q = REQ; REQ = null;
   if (q.t === 'choose') answers.push(idx);
