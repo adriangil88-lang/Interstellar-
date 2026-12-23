@@ -322,12 +322,12 @@ P.adjustedAge = function (c) {
   const st = ignore ? 0 : this.stressOf(c.ideo);
   return Math.min(8, c.age + st);
 };
-P.surviveFaces = function (c) {
-  const a = this.adjustedAge(c);
+P.surviveFacesAt = function (c, a) {   // dados de supervivencia de la carta del Cyborg para la edad (ajustada) a
   const ov = DATA.surviveOverride[c.id];
   if (ov && ov[a]) return ov[a];
-  return DATA.survive[String(Math.max(5, a))] || [];
+  return DATA.survive[String(Math.max(5, Math.min(8, a)))] || [];
 };
+P.surviveFaces = function (c) { return this.surviveFacesAt(c, this.adjustedAge(c)); };
 P.landingParty = function (c) { return false; };
 
 // ---------- D7 Refresco ----------
@@ -335,15 +335,21 @@ P.phaseD7 = function* () {
   // a) los Trabajadores vuelven (excepto recién nacidos, que se gestiona en j)
   this.assign = {}; this.resetCells();
   // b) Archienemigos
-  const aw = this.awakeIdeos().filter(i => { const c = this.awakeCyborg(i); return c && !c.newborn; });
+  const aw = this.awakeIdeos();   // Despiertas con algún Cyborg NO recién nacido (awakeCyborg() puede devolver al recién nacido aunque haya un adulto)
   const pairs = [[0, 3], [1, 4], [2, 5]];
   for (const [a, b] of pairs) { const A = IDEO_IDS[a], B = IDEO_IDS[b]; if (aw.indexOf(A) >= 0 && aw.indexOf(B) >= 0 && !this.wisdom('wophe', A) && !this.wisdom('wophe', B)) { this.addStress(A, 1); this.addStress(B, 1); yield this.announce(null, `Archienemigos ${NM(A)}–${NM(B)}: +1 Estrés a cada uno.`); } }
   // c) Éxtasis marital
   if (this.marriages) for (const m of this.marriages.slice()) {
     if (this.commanderLaw() === 'exogamy') { for (const i of m.ideos) if (this.stressOf(i) > 0) this.addStress(i, -1); yield this.announce(null, `Éxtasis matrimonial (exogamia): ${m.ideos.map(NM).join(' y ')} pierden 1 Estrés.`); continue; }
-    const who = yield this.ask(m.ideos[0], 'bliss', `Éxtasis matrimonial de ${m.ideos.map(NM).join(' y ')}: ¿quién pierde 1 Estrés?`, m.ideos.map(i => ({ v: i, label: NM(i) })).concat([{ v: 'both', label: 'Divorciarse (no se ponen de acuerdo)' }]));
-    if (who === 'both') { this.marriages = this.marriages.filter(x => x !== m); m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, 'Divorcio.'); }
-    else this.addStress(who, -1);
+    // D7c: «i coniugi devono decidere tra loro quale di essi ottiene questo beneficio. Se non sono d'accordo, devono divorziare (F4c) o ciascuno prende uno stress»
+    const [A, B] = m.ideos; const cho = {};
+    for (const i of m.ideos) cho[i] = yield this.ask(i, 'bliss', `Éxtasis matrimonial de ${NM(A)} y ${NM(B)}: ¿quién de los dos pierde 1 Estrés? (los cónyuges deben ponerse de acuerdo)`, m.ideos.map(x => ({ v: x, label: NM(x) })));
+    if (cho[A] === cho[B]) { this.addStress(cho[A], -1); yield this.announce(null, `Éxtasis matrimonial: ${NM(cho[A])} pierde 1 Estrés (acuerdo de los cónyuges).`); continue; }
+    // desacuerdo: divorcio (F4c; imposible en matrimonios monógamos o combinados) o 1 Estrés para cada uno
+    let div = false;
+    if (['monogamy', 'arranged'].indexOf(this.commanderLaw()) < 0) { const d = {}; for (const i of m.ideos) d[i] = yield this.askYesNo(i, 'blissDivorce', `${NM(A)} y ${NM(B)} no se ponen de acuerdo con la Beatitudine: ¿divorciarse? (si no, cada uno toma 1 Estrés)`); div = d[A] && d[B]; }
+    if (div) { this.marriages = this.marriages.filter(x => x !== m); m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, `Divorcio de ${NM(A)} y ${NM(B)}.`); }
+    else { for (const i of m.ideos) this.addStress(i, 1); yield this.announce(null, `Desacuerdo conyugal: ${NM(A)} y ${NM(B)} toman 1 Estrés cada uno.`); }
   }
   // d) Dormidas
   for (const i of IDEO_IDS) if (!this.isIdeoAwake(i) && this.stressOf(i) > 0) this.addStress(i, -1);

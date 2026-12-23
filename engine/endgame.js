@@ -112,7 +112,8 @@ P.landingAging = function* () {
     const info = this.worldInfo(p.star, p.slot, p.wi, cs.some(c => c.posthuman || c.hermaphrodite));
     if (info.habitable) continue;
     for (const c of cs) {
-      if (c.age >= 5) { const f = DATA.survive[String(Math.min(8, c.age))] || []; const d = this.d6(); if (f.indexOf(d) < 0) { c.loc = 'dead'; this.soylent.push(c.id); yield this.announce(null, `${c.name} muere de viejo en el planeta sin condiciones.`); continue; } }
+      if (c.posthuman) continue;   // el Posthumano es inmortal
+      if (c.age >= 5) { const f = this.surviveFacesAt(c, Math.min(8, c.age)); const d = this.d6(); if (f.indexOf(d) < 0) { c.loc = 'dead'; this.soylent.push(c.id); yield this.announce(null, `${c.name} muere de viejo en el planeta sin condiciones.`); continue; } }
       if (c.age < 8) c.age++;
     }
   }
