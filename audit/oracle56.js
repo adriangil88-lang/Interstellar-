@@ -66,7 +66,7 @@ for (let k = 0; k < N; k++) {
     }
   });
 }
-chk('cobertura', cases > 60 && kings > 10, `${cases} casos ${kings} competitivos ${JSON.stringify(tiers)}`);
+chk('cobertura', cases >= N * 0.6 && kings >= N * 0.1, `${cases} casos ${kings} competitivos ${JSON.stringify(tiers)}`);
 console.log(`oracle56: ${ok} ok, ${fails} fallos (${cases} finales, ${kings} competitivos (${winnersMulti} con empate), niveles ${JSON.stringify(tiers)})`);
 if (fails) process.exit(1);
 process.on('exit',()=>{const S=global.ST||[];console.log('tot>=141',S.filter(x=>x[0]>=141).length,'w>=2',S.filter(x=>x[1]>=2).length,'fl>=1',S.filter(x=>x[2]>=1).length,'fl>=2',S.filter(x=>x[2]>=2).length)})
