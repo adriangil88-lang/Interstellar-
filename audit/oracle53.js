@@ -106,7 +106,7 @@ let rolls = 0;
 for (let k = 0; k < N * 3; k++) {
   atGame(4000 + k * 37, 3, g => {
     const row = ri(2, 5), dust = (row === 2 || row === 3) && rnd() < 0.5, ghost = rnd() < 0.4, em = ri(0, 1), fb = ri(0, 1);
-    g.ship.ghost = ghost; g.ship.emShields = em; g.ship.fieldBubble = fb; g.dozyearFlags.podBonus = ri(0, 1); g.hannoMod = () => 0;
+    g.ship.ghost = ghost; g.isGhost = () => ghost; g.ship.emShields = em; g.ship.fieldBubble = fb; g.dozyearFlags.podBonus = ri(0, 1); g.hannoMod = () => 0;
     const dice = [ri(1, 6), ri(1, 6)]; let di = 0; g.d6 = () => dice[di++ % 2]; const got = []; g.plasmaEffect = function* (col) { got.push(col); };
     const exp = []; const n = ghost ? 2 : 1; for (let j = 0; j < n; j++) { const eff = dice[j] + (dust ? 1 : 0) + em + fb; const c = TABLE[row][Math.min(eff, 6)]; if (c) exp.push('C' + (c - 1)); }
     try { drain(g.plasmaRoll(row, 'prueba', { dustbug: dust })); } catch (e) { chk('X-plasmaRoll', false, e.message); return; } rolls++;
