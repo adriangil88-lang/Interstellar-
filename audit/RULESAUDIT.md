@@ -21,3 +21,9 @@ Modelo independiente: fichas de agua (icono/lupa) y de aire por hueco; existenci
 Fallos reales del motor corregidos: Explorador incondicional, `glassValid` siempre true, elección de medalla decidida por el motor.
 Mutación: 10/10 relevantes detectadas (la 9ª era una no-op mía).
 Límites: fichas de agua provisionales (placeholder); lectura estricta de monopolo.
+
+## Oráculo 52 — Pepitas / Nuggets (B10, C4, D5e, E2a, E3, E6, F1) — 23-12-2026
+Modelo independiente: preparación C4 (3 de 4, 2:1, boca abajo, Realidad=mayoría); invariantes durante partidas IA (total 3, uids conservados, valor inmutable, volteo permanente, el Cosmos solo decrece y nunca recupera, proa ≤3, sin duplicados); erosión dirigida E3a con reparto aleatorio (se pierde 1 elemento de proa, 1 Pepita del Cosmos a la proa si hay, nada se voltea); Experimento Temerario E6 dirigido (voltea todas las de fuera y ninguna del Cosmos, Científico Loco, empate sin Posthumano → resultado ignorado + Posthumano, si no manda la mayoría); puertas G1b/E6 (sin Pepitas sin voltear fuera no hay tirada ni cuenta); Prospección imposible con la proa vacía; valores ocultos solo en anuncios privados.
+Fallo real corregido: sin Comandante (nave fantasma) el «Chorro Amat» (Peep, D5) anunciaba el valor oculto de una Pepita **públicamente** (`private:null`); ahora no se revela a nadie.
+Mutación: 15 mutaciones, todas detectadas salvo 1 equivalente (empate con Posthumano existente: `>=` vs `>`; el reglamento no dice qué lado aplica, el motor aplica «O»: interpretación declarada).
+Límites: empate X/O con Posthumano ya existente (regla muda); el Peep elige al azar entre las Pepitas elegibles (el reglamento solo dice «una»).

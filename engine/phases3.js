@@ -393,7 +393,7 @@ P.onEnterSpace = function* (n, o) {
       if (ok) { this.discharge(1); this.setSpeed(sh.speed - 1); yield* this.plasmaRoll(4, 'Oort icebraking'); this.mustContinue = true; }
     }
   }
-  if (t === 'amat') { const nug = this.ship.bow.concat(...IDEO_IDS.filter(i => i !== this.commander).map(i => this.mats[i].shadows.nuggets)).filter(x => !x.flipped); if (nug.length) { const pk = nug[Math.floor(this.rand() * nug.length)]; yield this.announce(this.commander, `Chorro Amat: el Comandante mira en privado un Nugget: ${pk.val}.`, { private: this.commander }); } }
+  if (t === 'amat' && this.commander) { const nug = this.ship.bow.concat(...IDEO_IDS.filter(i => i !== this.commander).map(i => this.mats[i].shadows.nuggets)).filter(x => !x.flipped); if (nug.length) { const pk = nug[Math.floor(this.rand() * nug.length)]; yield this.announce(this.commander, `Chorro Amat: el Comandante mira en privado un Nugget: ${pk.val}.`, { private: this.commander }); } }
   if (t === 'star' && o.final && sh.speed > 0 && this.nodeType(n) === 'star' && this.hasSubstar(n) && this.canDischarge(1) && this.hasBatteries()) {
     const ok = yield this.askYesNo(this.commander, 'fryby', 'Fryby: ¿descargar baterías 1 paso y sumergirte en la Substar para decelerar 1 (riesgo de plasma)?');
     if (ok) { this.discharge(1); this.setSpeed(sh.speed - 1); yield* this.plasmaRoll(5, 'Fryby'); }
