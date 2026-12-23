@@ -261,6 +261,6 @@ function renderSheet() {
   sh.querySelectorAll('.opt').forEach(b => b.onclick = () => { const i = +b.dataset.i; answer(q.options[i].v, i); });
   if (hasNode && tab !== 'map') { tab = 'map'; render(); }
 }
-window.IS_UI = { close: closeModal, menu: () => { G = null; mapInit = false; mapImg = null; setupScreen(); } };
+window.IS_UI = { probe: () => ({ view: { x: view.x, y: view.y, s: view.s }, tab, req: REQ ? { t: REQ.t, kind: REQ.kind, n: REQ.options ? REQ.options.length : 0, options: REQ.options || null } : null }), close: closeModal, menu: () => { G = null; mapInit = false; mapImg = null; setupScreen(); } };
 window.addEventListener('load', () => { setupScreen(); });
 })();
