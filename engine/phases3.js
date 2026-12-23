@@ -208,6 +208,7 @@ P.exploreStar = function* (starNode, opts) {
     if (air && !rec.air) rec.air = air;
   }
   this.explored[starNode] = rec;
+  if (!rec.slots.length) return rec;   // I1: «una exploración se verifica si hay pianeti inesplorati»: Sol (planetas fijos) no tiene fichas que revelar, no hay exploración que anunciar
   yield this.announce(null, `Exploración de ${this.starName(starNode)}: se revelan las fichas de planeta.${this.chitsPlaceholder ? ' (¡Fichas PROVISIONALES!)' : ''}`, { star: starNode });
   return rec;
 };
