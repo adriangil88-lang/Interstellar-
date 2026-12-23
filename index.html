@@ -1892,10 +1892,11 @@ P.doTask = function* (id, a) {
     case 'em': { if (!needDis(4)) { yield* fail(this, 'baterías insuficientes'); return; } this.discharge(4); this.ship.emShields = (this.ship.emShields || 0) + 1; yield this.announce(null, 'Escudo EM: +1 a todas las tiradas de riesgo de plasma este Dozyear.'); return; }
   }
 };
-// Protesta contra una decisión de mando (D4b): cualquier ideología Despierta distinta del Comandante
+// Protesta contra una decisión de mando (D4b: «se la decisione del Comandante è contestata, tenere votazione (F3)»): el reglamento no limita quién contesta,
+// así que puede cualquier Ideología (Despierta o Dormida: sus jugadores votan igual, F3b) distinta de la del Comandante.
 P.helmProtest = function* (what) {
   const cmd = this.commander;
-  for (const i of this.awakeIdeos()) {
+  for (const i of IDEO_IDS) {
     if (i === cmd) continue;
     const mar = this.marriedTo(i).find(m => m.ideos.indexOf(cmd) >= 0);
     if (mar && ['monogamy', 'arranged'].indexOf(this.commanderLaw()) >= 0) continue;
