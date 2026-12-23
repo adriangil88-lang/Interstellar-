@@ -312,7 +312,6 @@ P.phaseD2 = function* () {
     const mar = this.marriedTo(t).find(m => m.ideos.indexOf(cmd) >= 0);
     const canProtest = !(mar && ['monogamy', 'arranged'].indexOf(this.commanderLaw()) >= 0);
     if (!canProtest) continue;
-    if (!this.awakeCyborg(t)) continue;
     const pr = yield this.askYesNo(t, 'protest', `${IDEO_NAME(t)}: ¿protestas contra la Regulación (motín)? Sufrirás 1 Estrés ganes o pierdas.`);
     if (pr) {
       this.addStress(t, 1);
@@ -347,7 +346,10 @@ P.enforceRegulation = function* (reg) {
     const o = yield this.ask(cmd, 'arranged', 'Matrimonio concertado:', opts.concat([{ v: null, label: 'Nada' }]));
     if (!o) return null;
     if (o.div != null) { const m = this.marriages.splice(o.div, 1)[0]; m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, 'Divorcio forzoso de ' + m.ideos.map(IDEO_NAME).join(' y ') + '.'); return { target: m.ideos.find(i => i !== cmd) || m.ideos[0], reg }; }
-    const [a, b] = o.wed; this.marriages.push({ ideos: [a, b], cyb: [this.workerOf(a).cyb.id, this.workerOf(b).cyb.id] });
+    const [a, b] = o.wed;
+    // F4c «Si Comprometido»: un Cyborg ya casado que se casa con otro se divorcia automáticamente (sólo la poligamia admite dos matrimonios)
+    for (const x of [a, b]) for (const m of this.marriedTo(x).slice()) if (m.ideos.indexOf(a) < 0 || m.ideos.indexOf(b) < 0) { this.marriages = this.marriages.filter(y => y !== m); m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, `Divorcio automático de ${m.ideos.map(IDEO_NAME).join(' y ')} (F4c: ya casado).`); }
+    this.marriages.push({ ideos: [a, b], cyb: [this.workerOf(a).cyb.id, this.workerOf(b).cyb.id] });
     this.ideos[a].ringAvailable = false; yield this.announce(null, `Matrimonio concertado: ${IDEO_NAME(a)} y ${IDEO_NAME(b)}.`);
     return { target: b === cmd ? a : b, reg };
   }
@@ -359,7 +361,8 @@ P.enforceRegulation = function* (reg) {
     if (!uniq.length) { yield this.announce(cmd, 'No hay Trabajadores reasignables.'); return null; }
     const t = yield this.ask(cmd, 'regTarget', 'Reasignar el Trabajador de:', uniq.map(i => ({ v: i, label: IDEO_NAME(i) })));
     let opts = this.d1Options(t).filter(o => o.v.k !== 'market' && o.v.k !== 'library');
-    if (reg === 'pawn') opts = opts.filter(o => (o.v.k === 'wc' && this.findWorkcell(o.v.uid).card.nugget) || o.v.k === 'maint' || o.v.k === 'goo');
+    opts = opts.filter(o => o.v.k !== 'agenda');   // la Agenda es del Comandante: no es destino de una reasignación
+    if (reg === 'pawn') opts = opts.filter(o => (o.v.k === 'wc' && this.findWorkcell(o.v.uid).card.nugget) || (o.v.k === 'maint' && this.taskPossible(t, o.v.shape, o.v.color ? o.v.cell : o.v.cell)) || o.v.k === 'goo');   // F1d: Mantenimiento sólo si la Tarea es posible
     if (!opts.length) { yield this.announce(cmd, 'No hay destino válido para reasignar.'); return null; }
     const to = yield this.ask(cmd, 'regReassign', `Nuevo destino para el Trabajador de ${IDEO_NAME(t)}:`, opts);
     this.releaseCell(t);

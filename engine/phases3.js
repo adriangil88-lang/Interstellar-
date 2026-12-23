@@ -45,6 +45,26 @@ P.cellName = function (a) { const bp = this.ship.bps.find(b => b.shape === a.sha
 P.bpOf = function (shape) { return this.ship.bps.find(b => b.shape === shape); };
 P.taskCost = function (task, fat) { const c = COST[task]; if (!c) return 0; if (c.any != null) return c.any; return fat ? (c.fat || 0) : (c.skinny || 0); };
 
+// F1d / D1: ¿es posible la Tarea de una Celda de Mantenimiento? Predicado puro (sin efectos) que refleja las condiciones de doTask.
+P.taskPossible = function (id, shape, task) {
+  const bp = shape === 'shield' ? null : this.bpOf(shape); if (shape !== 'shield' && !bp) return false;
+  const cost = this.taskCost(task, bp ? bp.fat : false); const st = this.ship.orbitStar;
+  switch (task) {
+    case 'ignition': return this.ship.fuel >= 1 && this.hasEngine() && this.canDischarge(cost);
+    case 'aerogel': return !!(this.ship.orbitD4 && st != null && this.hasGasGiant(st) && this.domesticatedGooCount() > 0);
+    case 'mhd': return !(bp && bp.fat && !this.ship.ignitedNow);
+    case 'foam': return this.allAugCount(shape) >= 3;
+    case 'dropstone': return !!(this.ship.orbitD4 && st != null && this.hasGoldilocks(st) && this.ship.ignitedNow && this.ship.fuel >= 1);
+    case 'decant': return this.workerOf(id).kind === 'avatar' && this.ideoCyborgs(id).some(c => c.loc === 'jar') && !!this.bpOf('jars') && this.mats[id].slots.some(x => !x.busted && !x.cyb) && (cost <= 0 || this.canDischarge(cost));
+    case 'jarspod': return this.ship.fuel >= 2;
+    case 'wisp': case 'dustbug': return cost <= 0 || this.canDischarge(cost);
+    case 'outbreak': return this.ship.bps.some(b => !b.goo && this.goo[b.shape].state !== 'domesticated');
+    case 'prospect': return this.ship.bow.length > 0 && (cost <= 0 || this.canDischarge(cost));
+    case 'em': return this.canDischarge(4);
+    case 'jettison': return true;
+  }
+  return true;
+};
 P.doTask = function* (id, a) {
   if (a.k === 'stadium') { const s = this.stressOf(id); if (s > 1) this.addStress(id, -(s - 1)); yield this.announce(id, `Game Stadium: ${NM(id)} queda con 1 Estrés como máximo.`); return; }
   const task = a.cell; const bp = a.shape === 'shield' ? null : this.bpOf(a.shape);
