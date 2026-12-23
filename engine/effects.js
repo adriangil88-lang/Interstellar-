@@ -24,10 +24,10 @@ P.foolhardy = function* (card, chief) {
   const outs = this.unflippedOutsideCosmos();
   for (const n of this.allNuggets()) if (!n.flipped) { n.flipped = true; }
   this.foolSuccess = (this.foolSuccess || 0) + 1;
-  yield* this.awardMed('madScientist', chief);
+  const gotMS = yield* this.awardMed('madScientist', chief);
   const fl = this.allNuggets().filter(n => n.flipped);
   const nx = fl.filter(n => n.val === 'X').length, no = fl.filter(n => n.val === 'O').length;
-  yield this.announce(null, `¡Experimento temerario con éxito! Todos los Nuggets fuera del Cosmos se voltean: ${nx}×X, ${no}×O. ${NM(chief)} recibe el Medallón Científico Loco.`);
+  yield this.announce(null, `¡Experimento temerario con éxito! Todos los Nuggets fuera del Cosmos se voltean: ${nx}×X, ${no}×O.` + (gotMS ? ` ${NM(chief)} recibe el Medallón Científico Loco.` : ''));
   if (nx === no && !this.posthuman) {
     yield this.announce(chief, 'Empate X/O sin Posthumano: se ignora el resultado de la carta. El Ingeniero Jefe se convierte en Posthumano.');
     yield* this.becomePosthuman(chief, 'experimento');

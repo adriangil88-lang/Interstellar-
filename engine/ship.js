@@ -50,13 +50,14 @@ P.erode = function* (n, cause, opts) {
 // ---------- Pérdida de un Escudo (E4a, E4d) ----------
 P.loseShield = function* (sh, eroded) {
   this.ship.shields = this.ship.shields.filter(s => s !== sh);
+  if (!eroded) yield this.announce(sh.color, `El Escudo ${NM(sh.color)} se descarta y vuelve a su playmat.`);   // la erosión ya se anunció en erode()
   if (sh.cells) for (const k in sh.cells) { const w = sh.cells[k].worker; if (w) { yield* this.killWorkersWhere(a => a.k === 'maint' && a.shape === 'shield' && a.color === sh.color, 'Escudo perdido'); } }
   const m = this.mats[sh.color];
   // el Escudo se coloca en la ranura derecha de su playmat (Busted)
   yield* this.bustSlot(sh.color, 2, { rescue: true, shield: true });
   if (eroded) {
     if (!this.medallions.guardian) { yield* this.awardMed('guardian', sh.color); yield this.announce(sh.color, `${NM(sh.color)} recibe el Medallón Guardián (primer Escudo erosionado).`); }
-    yield* this.awardMed('watchdog', sh.color);
+    yield* this.medalAnnounce('watchdog', sh.color, `${NM(sh.color)} recibe el Medallón Perro Guardián (último Escudo erosionado).`);
   }
   this.noteDryMass();
 };

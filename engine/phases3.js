@@ -190,7 +190,7 @@ P.moveDustbug = function* (id) {
   const dest = yield this.ask(id, 'dustbug', 'Coloca un Dustbug (a ≤4 espacios):', near.map(n => ({ v: n, label: (this.starName(n) || 'LIC') + ' (' + n + ')', node: n })));
   const bug = this.dustbugs.find(b => b.pos == null) || this.dustbugs[0]; bug.pos = dest;
   // Panspermia: primer Dustbug en una Goldilocks deshabitada
-  if (this.nodeType(dest) === 'star' && this.hasGoldilocks(dest) && !this.medallions.panspermia) { yield* this.awardMed('panspermia', id); yield this.announce(id, `${NM(id)} recibe el Medallón Panspermia.`); }
+  if (this.nodeType(dest) === 'star' && this.hasGoldilocks(dest) && !this.medallions.panspermia) { yield* this.medalAnnounce('panspermia', id, `${NM(id)} recibe el Medallón Panspermia.`); }
   yield this.announce(null, 'Dustbug colocado en ' + (this.starName(dest) || 'una LIC') + '.');
 };
 P.isInhabited = function (n) { return (this.adamEve || []).some(p => p.star === n); };
@@ -238,7 +238,7 @@ P.wispExplore = function* (w, starNode, atSunlens, sunlensNode) {
       yield this.announce(w.ideo, pick === 'wispExplorer' ? `${NM(w.ideo)} recibe el Medallón Explorador (Wisp).` : `${NM(w.ideo)} recibe el Medallón Detective (y puede mirar un Nugget).`);
     }
   }
-  if (atSunlens && this.map.sunlensGalaxy && this.map.sunlensGalaxy.indexOf(sunlensNode) >= 0 && !(this.snapshotDone || (this.snapshotDone = {}))[sunlensNode]) { this.snapshotDone[sunlensNode] = true; yield* this.awardMed('galacticExplorer', w.ideo); }
+  if (atSunlens && this.map.sunlensGalaxy && this.map.sunlensGalaxy.indexOf(sunlensNode) >= 0 && !(this.snapshotDone || (this.snapshotDone = {}))[sunlensNode]) { this.snapshotDone[sunlensNode] = true; yield* this.medalAnnounce('galacticExplorer', w.ideo, `${NM(w.ideo)} recibe el Medallón Galáctico (instantánea a una Lente).`); }
 };
 // ¿Existe algún planeta en la ranura? Ricciolo d'oro: su ficha de aire no es «ninguno» (I5); Troglodita: el icono de la ficha de agua coincide con la ProtoEstrella del mapa (I6a)
 const NEED_ICON = { icy: 'gas', carbon: 'brown', phoenix: 'white' };
@@ -318,9 +318,9 @@ P.moveRadios = function* () {
     const step = Math.min(12, path.length - 1); r.pos = path[step];
     if (r.pos === sol) {
       this.radios = this.radios.filter(x => x !== r); this.ideos[id].radioDome = { where: 'removed' };   // D5a: «Rimuovi la tua cupola dal gioco»
-      yield* this.awardMed('paleBlueDot', id);
+      const gotPB = yield* this.awardMed('paleBlueDot', id);
       const ed = this.earthData[id]; if (ed && !ed.faceup && !ed.lost) ed.faceup = true;
-      yield this.announce(id, `¡La señal de ${NM(id)} llega a la Tierra! Medallón Pálido Punto Azul y su Earth Data «${ed ? ed.t : ''}» se revela.`);
+      yield this.announce(id, `¡La señal de ${NM(id)} llega a la Tierra! ` + (gotPB ? 'Medallón Pálido Punto Azul y su ' : 'Su ') + `Earth Data «${ed ? ed.t : ''}» se revela.`);
     }
   }
 };
@@ -458,7 +458,7 @@ P.plasmaEffect = function* (col, o) {
   if (col === 'C1') { yield* this.rock(); yield* this.killAllAsleep(); }
   if (col === 'C3') { yield* this.rock(); yield* this.killAllAsleep(); }
   if (col === 'C4') yield* this.killAllOld();
-  if (col === 'C1') { const b = this.ship.bps.concat(this.ship.shields.map(s => ({ shield: s }))); if (b.length) { const x = b[Math.floor(this.rand() * b.length)]; if (x.shield) yield* this.loseShield(x.shield, true); else yield* this.loseBlueprint(x.shape, 'lightning'); const nug = this.addNuggetToBow(); } }   // H6b: el Rayo se aplica «después de todos los demás resultados»
+  if (col === 'C1') { const b = this.ship.bps.concat(this.ship.shields.map(s => ({ shield: s }))); if (b.length) { const x = b[Math.floor(this.rand() * b.length)]; yield this.announce(null, `Rayo de plasma: se pierde ${x.shield ? 'el Escudo ' + NM(x.shield.color) : 'el Blueprint ' + x.shape}.`); if (x.shield) yield* this.loseShield(x.shield, true); else yield* this.loseBlueprint(x.shape, 'lightning'); const nug = this.addNuggetToBow(); } }   // H6b: el Rayo se aplica «después de todos los demás resultados»
 };
 P.neutrons = function* () {
   let n = 0;

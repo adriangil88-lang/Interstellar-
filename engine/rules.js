@@ -90,6 +90,8 @@ P.awardMed = function* (kind, ideo) {
   if (r === 'old') return false;
   delete this.medallions[dup]; this.medallions[kind] = ideo; return true;
 };
+// Concede un Medallón y lo ANUNCIA solo si de verdad lo recibe (si el jugador conserva el anterior, no hay medallón nuevo).
+P.medalAnnounce = function* (kind, ideo, text) { const got = yield* this.awardMed(kind, ideo); if (got) yield this.announce(ideo, text); return got; };
 P.canAwardMedallion = function (kind, ideo) { const cls = this.medClass(kind); return this.medallions[kind] === ideo || !Object.keys(this.medallions).some(k => k !== kind && this.medallions[k] === ideo && this.medClass(k) === cls); };
 P.giveMedallion = function (kind, ideo) { return this.awardMedallion(kind, ideo); };
 P.addStress = function (ideo, n, why) {
