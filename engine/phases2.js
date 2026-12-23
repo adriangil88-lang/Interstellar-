@@ -313,13 +313,16 @@ P.becomePosthuman = function* (ideo, how) {
   yield this.announce(ideo, `${NM(ideo)} se convierte en Posthumano (${how}). La partida pasa a Competitiva.`);
   this.endgame = 'king';
   // Asimilación: matar a los dos Cyborgs de la ideología (si viven) y poner la placa Posthumana
-  const slotInfo = this.awakeCyborg(ideo);
-  let sl = slotInfo ? slotInfo.slot : null;
+  // Glosario Posthuman: «Usa la carta Postumano per sostituire i Cyborg ... in uno slot sul tappetino, distruggendo le celle di lavoro se necessario»: ocupa el lugar de un Cyborg sustituido; si ninguno estaba en una ranura, el jugador elige cualquier ranura no destruida (se descartan sus Workcells).
+  const mat = this.mats[ideo]; const freed = [];
+  for (const c of this.ideoCyborgs(ideo)) if (c.loc === 'slot' && c.slot != null && freed.indexOf(c.slot) < 0) freed.push(c.slot);
   for (const c of this.ideoCyborgs(ideo)) if (c.loc !== 'dead') { this.medallionBlocked = true; if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); } else yield* this.killCyborg(c, 'Asimilación posthumana'); this.medallionBlocked = false; }
-  const ph = { id: 'posthuman', ideo, name: 'Posthumano', posthuman: true, age: 0, loc: 'slot', mat: ideo, slot: sl == null ? 1 : sl, sex: 'F', phSex: 'F', newborn: false, twin: true };
-  const slot = this.mats[ideo].slots[ph.slot];
-  if (slot.busted || slot.cyb) { const free = this.mats[ideo].slots.findIndex(s => !s.busted && !s.cyb); ph.slot = free; }
-  if (ph.slot >= 0) { this.cyborgs.posthuman = ph; this.ideos[ideo].cyb.P = ph; this.mats[ideo].slots[ph.slot].cyb = ph; }
+  let cand = freed.filter(i => !mat.slots[i].busted && !mat.slots[i].cyb);
+  if (!cand.length) cand = mat.slots.map((s, i) => i).filter(i => !mat.slots[i].busted && !mat.slots[i].cyb);
+  let sl = -1;
+  if (cand.length === 1) sl = cand[0]; else if (cand.length > 1) sl = yield this.ask(ideo, 'posthumanSlot', 'Posthumano: ¿en qué ranura se coloca su carta?', cand.map(i => ({ v: i, label: `Ranura ${i + 1}` + (mat.slots[i].wcs.length ? ' (se descartan sus Workcells)' : '') })));
+  const ph = { id: 'posthuman', ideo, name: 'Posthumano', posthuman: true, age: 0, loc: 'slot', mat: ideo, slot: sl, sex: 'F', phSex: 'F', newborn: false, twin: true };
+  if (sl >= 0) { for (const w of mat.slots[sl].wcs.slice()) yield* this.discardWorkcell(w, false, 'descartada por el Posthumano'); this.cyborgs.posthuman = ph; this.ideos[ideo].cyb.P = ph; mat.slots[sl].cyb = ph; }
 };
 
 // ---------- D6 Desgaste y envejecimiento ----------
