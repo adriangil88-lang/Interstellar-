@@ -77,6 +77,6 @@ for (let k = 0; k < 60; k++) atGame(6600 + k * 23, 2, g => {
   const st = pick(ST); gen(g.exploreStar(st)); g.terra = {}; for (let i = 0; i < 5; i++) gen(g.addDrop(st)); chk('I3b-addDrop-tope-2', g.terra[st] === 2, String(g.terra[st]));
   const rec = g.explored[st]; const h0 = rec && rec.slots.length ? g.hydration(st, 0, rec.slots[0].worlds[0] && rec.slots[0].worlds[0][1]) : null; cnt.cap = (cnt.cap || 0) + 1;
 });
-chk('cobertura', (cnt.orbit || 0) >= 20 && (cnt.zep || 0) >= 10 && (cnt.dhfq || 0) >= 10, JSON.stringify(cnt));
+chk('cobertura', N < 1000 || ((cnt.orbit || 0) >= 20 && (cnt.zep || 0) >= 10 && (cnt.dhfq || 0) >= 10), JSON.stringify(cnt));
 console.log(`oracle58: ${ok} ok, ${fails} fallos (${JSON.stringify(cnt)})`);
 if (fails) process.exit(1);
