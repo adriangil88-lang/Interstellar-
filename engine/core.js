@@ -48,6 +48,7 @@ class Game {
     this.rand = mulberry32(this.seed);
     this.nPlayers = opts.players || 2;
     this.seatsAI = opts.ai || [];
+    this.marriages = [];   // F4: matrimonios (antes sin inicializar: fallo al aplicar el Matrimonio Combinado si aún no había ninguno)
     this.combined = opts.combined || null;    // C8: Partida Combinada (ver setupGame)
     this.forward = !!opts.forward;            // C9: variante Project Forward             // lista de asientos controlados por IA
     this.log = [];

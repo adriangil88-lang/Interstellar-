@@ -85,6 +85,9 @@ P.doTask = function* (id, a) {
       const dirs = []; if (this.ship.speed < 4) dirs.push(+1); if (this.ship.speed > 0) dirs.push(-1);
       // En órbita, encender acelera a velocidad 1 saliendo de órbita (E4a "EASILY MISSED")
       for (const d of dirs) { opts.push({ v: { d, n: 1 }, label: d > 0 ? 'Acelerar 1 paso (quema 1 de combustible)' : 'Decelerar 1 paso (quema 1 de combustible)' }); if (dbl && ((d > 0 && this.ship.speed + 2 <= 4) || (d < 0 && this.ship.speed - 2 >= 0))) opts.push({ v: { d, n: 2 }, label: (d > 0 ? 'Acelerar 2 pasos' : 'Decelerar 2 pasos') + ' (Doble Delta-V, quema 2)' }); }
+      // E2i: «a menos que la ignición sea para Dropstone o Pod Ricettacolo, cambia la velocidad»: con una de esas tareas asignada este Dozyear el motor se enciende sin cambiar la velocidad
+      const forAux = IDEO_IDS.some(i => { const x = this.assign[i]; return x && x.k === 'maint' && (x.cell === 'dropstone' || x.cell === 'jarspod'); });
+      if (forAux) { this.burnFuel(1); yield this.announce(null, `Ignición para ${'Dropstone / Pod'}: sin cambio de velocidad. Combustible ${FUEL_TRACK[this.ship.fuel] || 'VACÍO'}.`); yield* this.engineStress(); return; }
       let r = yield this.ask(this.commander, 'ignition', 'Comandante: decide la ignición del motor.', opts);
       const pr = yield* this.helmProtest('la ignición del motor');
       if (pr) r = yield this.ask(this.commander, 'ignition', 'Nuevo Comandante: decide la ignición del motor.', opts);
