@@ -2289,14 +2289,10 @@ P.podLaunch = function* (ch, card, o) {
   const wd = worlds.length === 1 ? worlds[0].v : yield this.ask(ch, 'podWorld', 'Planeta de destino (deshabitado):', worlds);
   yield* this.launchParty(party, star, wd);
 };
-// Realiza la tirada de plasma (fila 1) y coloca a los supervivientes
-P.launchParty = function* (party, star, wd) {
-  for (const c of party) {
-    c.asleepAtLaunch = c.loc === 'jar';
-    if (c.loc === 'slot') { this.mats[c.mat].slots[c.slot].cyb = null; if (this.assign[c.ideo] && this.workerOf(c.ideo) && this.workerOf(c.ideo).cyb === c) delete this.assign[c.ideo]; if (this.commanderCyb === c.id) { this.commanderCyb = null; this.needElection = 'commanderDied'; } }
-    c.loc = 'party'; c.mat = null; c.slot = null;
-  }
-  const modAll = (this.ship.emShields || 0) + (this.ship.fieldBubble || 0);   // «+1 a todas las tiradas de plasma»
+// H6f/I4e: Tirada de Riesgo Plasma del Pod relativista (fila 1) y, si la estrella tiene llamarada/escombros, otra de la semilla (fila 2/3). Solo afecta al personal en sbarco.
+// H6 «Plus 2 to all Plasma Risk Rolls» (Hanno) y los +1 «a todas las tiradas» (Escudo EM, burbuja) valen también aquí; ISJ05 solo para la fila 1.
+P.podRisk = function* (party, star) {
+  const modAll = (this.ship.emShields || 0) + (this.ship.fieldBubble || 0) + (this.hannoMod ? this.hannoMod() : 0);   // «+1 a todas las tiradas de plasma»
   const hz = this.isHazard(star);   // I4e: la seedship hace otra tirada si entra en un espacio de llamarada/escombros
   const rowsList = [{ why: 'riesgo relativista del Pod (fila 1)' }];
   if (hz) { const hr = hz === 'flare' ? 2 : 3; rowsList.push({ why: `Seedship en ${hz === 'flare' ? 'llamarada' : 'escombros'} (fila ${hr})`, row: hr }); }
@@ -2309,6 +2305,17 @@ P.launchParty = function* (party, star, wd) {
     const dead = new Set(this.landingDeaths(col, live));
     for (const c of live) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); yield this.announce(null, `${c.name} muere en el aterrizaje.`); yield* this.checkFounder(c.ideo); }
   }
+};
+// Un Cyborg/embrión sale de la nave con el Pod: abandona su ranura, su asignación y el cargo de Comandante (si lo tenía).
+P.leaveWithPod = function (c) {
+  c.asleepAtLaunch = c.loc === 'jar';
+  if (c.loc === 'slot') { this.mats[c.mat].slots[c.slot].cyb = null; if (this.assign[c.ideo] && this.workerOf(c.ideo) && this.workerOf(c.ideo).cyb === c) delete this.assign[c.ideo]; if (this.commanderCyb === c.id) { this.commanderCyb = null; this.needElection = 'commanderDied'; } }
+  c.loc = 'party'; c.mat = null; c.slot = null;
+};
+// Realiza la tirada de plasma (fila 1) y coloca a los supervivientes
+P.launchParty = function* (party, star, wd) {
+  for (const c of party) this.leaveWithPod(c);
+  yield* this.podRisk(party, star);
   const surv = party.filter(c => c.loc === 'party');
   if (!surv.length) { yield this.announce(null, 'Nadie sobrevive al aterrizaje.'); return; }
   for (const c of surv) { c.loc = 'landed'; c.star = star; c.world = wd; }
@@ -2353,13 +2360,9 @@ P.jarsPod = function* (id) {
   if (!worlds.length) return;
   const wd = worlds.length === 1 ? worlds[0].v : yield this.ask(id, 'podWorld', 'Planeta de destino:', worlds);
   // Los embriones y cyborgs salen con el Blueprint
-  for (const c of party) { c.asleepAtLaunch = c.loc === 'jar'; if (c.loc === 'slot') { this.mats[c.mat].slots[c.slot].cyb = null; } c.loc = 'party'; if (this.commanderCyb === c.id) { this.commanderCyb = null; this.needElection = 'commanderDied'; } if (this.assign[c.ideo] && this.workerOf(c.ideo).cyb === c) delete this.assign[c.ideo]; }
+  for (const c of party) this.leaveWithPod(c);
   yield* this.loseBlueprint('jars', 'jettison');
-  const mod = (this.dozyearFlags.podBonus || 0) + (this.ship.emShields || 0) + (this.ship.fieldBubble || 0);
-  const d = this.d6(); const col = { 1: 'C3', 2: 'C4' }[Math.min(d + mod, 6)] || null;
-  yield this.announce(null, `Pod de Jars — riesgo relativista: ${d} → ${col || 'a salvo'}.`);
-  const dead = new Set(this.landingDeaths(col, party));
-  for (const c of party) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); yield* this.checkFounder(c.ideo); }
+  yield* this.podRisk(party, star);   // I4e: el Pod de Jars también es semilla: misma tirada relativista y de llamarada/escombros
   const surv = party.filter(c => c.loc === 'party'); for (const c of surv) { c.loc = 'landed'; c.star = star; c.world = wd; }
   if (surv.length) { this.adamEve.push({ star, slot: wd.slot, wi: wd.wi, cyb: surv.map(c => c.id) }); yield* this.awardSeedMedals(surv); }
   yield this.announce(null, `Pod de Jars: sobreviven ${surv.length} Cyborgs y aterrizan.`);
