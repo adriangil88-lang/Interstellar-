@@ -117,7 +117,9 @@ const FOOL = {
   'ISW01:O': function* () { for (const id of IDEO_IDS) if (this.earthData[id] && !this.earthData[id].lost) this.earthData[id].faceup = true; /* un Earth Data perdido con sus Ricettacolos (E4) ya no existe */ yield this.announce(null, 'Todos los Earth Data se revelan (sin Medallón de difusión).'); },
   'ISW05:X': function* () { yield* this.flipEndgameKing(); },
   'ISW05:O': function* (ch) {
-    const sh = yield this.ask(ch, 'deckPick', 'Examina los mazos: investiga la carta que quieras (0 Estrés).', SHAPES.filter(s => this.decks[s].length).flatMap(s => this.decks[s].map(c => ({ v: { s, uid: c.uid }, label: `${c.t} (${s})` }))));
+    const pickable = SHAPES.filter(s => this.decks[s].length).flatMap(s => this.decks[s].map(c => ({ v: { s, uid: c.uid }, label: `${c.t} (${s})` })));
+    if (!pickable.length) { yield this.announce(ch, 'No queda ninguna carta en los mazos: el resultado no tiene efecto.'); return; }   // sin mazos (formas perdidas, E4b) no hay nada que examinar
+    const sh = yield this.ask(ch, 'deckPick', 'Examina los mazos: investiga la carta que quieras (0 Estrés).', pickable);
     const i = this.decks[sh.s].findIndex(c => c.uid === sh.uid); const card = this.decks[sh.s].splice(i, 1)[0];
     yield* this.placeResearched(ch, card);
   },
