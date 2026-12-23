@@ -190,6 +190,7 @@ P.stadiumActive = function () { return Object.values(this.earthData).some(e => e
 P.canReceiveResearch = function (ideo, destIdeo) { return this.playerOfIdeo(destIdeo) === this.playerOfIdeo(ideo) || true; };
 
 P.phaseD1 = function* () {
+  this.ship.orbitD4 = this.ship.orbitStar != null && this.ship.speed === 0;   // I3: misiones orbitales solo si EMPEZÓ el Dozyear en órbita (D1–D4 lo leen)
   this.assign = {};
   this.resetCells();
   for (const ideo of this.pulseOrder()) {

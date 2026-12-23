@@ -155,7 +155,9 @@ const EFFECT = {
   },
   ISE05: function* (ch) {
     const st = this.ship.orbitStar; if (!st || !this.hasGoldilocks(st)) { yield this.announce(ch, 'Deep Hot Fusion: Exodus no está en órbita de una Goldilocks.'); return; }
+    if (this.terraCount(st) >= 2) { yield this.announce(ch, 'Deep Hot Fusion: la terraformación ya se hizo 2 veces (I3b).'); return; }
     if (!this.canDischarge(1)) { yield this.announce(ch, 'Baterías insuficientes.'); return; }
+    if (!(yield this.askYesNo(ch, 'deepHotFusion', 'Deep Hot Fusion («puede»): ¿descargar las baterías 1 paso y expulsar el motor para aumentar 1 gota la hidratación de la Goldilocks?'))) return;
     this.discharge(1); yield* this.loseBlueprint('engine', 'jettison'); yield* this.addDrop(st);
   },
   ISE07: function* () { this.dozyearFlags.noLicErosion = true; yield this.announce(null, 'Este Dozyear, entrar en una LIC crea Nuggets pero no erosiona Blueprints.'); },
@@ -214,7 +216,7 @@ const EFFECT = {
     const a = SHAPES.filter(s => !this.mats[c.ideo].shadows.aug[s]); if (a.length) { const s = yield this.ask(c.ideo, 'aug', 'Elige un Aumento:', a.map(x => ({ v: x, label: x }))); this.grantAug(c.ideo, s); yield* this.checkPosthumanByAug(); }
   },
   ISW02: function* () { this.ship.ramjet = true; yield this.announce(null, 'Bussard Ramjet activo: puede descargar las baterías 3 pasos para cambiar la velocidad 1 paso sin quemar combustible.'); },
-  ISW04: function* (ch) { yield* this.moveDustbug(ch); },
+  ISW04: function* (ch) { if (yield* this.deployZeppelins(ch)) return; yield* this.moveDustbug(ch); },
   ISW06: function* (ch) {
     const dests = this.mats[ch].slots.map((s, i) => ({ s, i })).filter(({ s }) => !s.busted && !s.cyb && s.wcs.length < 2);
     const wcs = IDEO_IDS.flatMap(i => this.wcsOnMat(i)); if (!dests.length || !wcs.length) return;

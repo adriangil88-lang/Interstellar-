@@ -587,6 +587,7 @@ P.stadiumActive = function () { return Object.values(this.earthData).some(e => e
 P.canReceiveResearch = function (ideo, destIdeo) { return this.playerOfIdeo(destIdeo) === this.playerOfIdeo(ideo) || true; };
 
 P.phaseD1 = function* () {
+  this.ship.orbitD4 = this.ship.orbitStar != null && this.ship.speed === 0;   // I3: misiones orbitales solo si EMPEZÓ el Dozyear en órbita (D1–D4 lo leen)
   this.assign = {};
   this.resetCells();
   for (const ideo of this.pulseOrder()) {
@@ -1583,7 +1584,9 @@ const EFFECT = {
   },
   ISE05: function* (ch) {
     const st = this.ship.orbitStar; if (!st || !this.hasGoldilocks(st)) { yield this.announce(ch, 'Deep Hot Fusion: Exodus no está en órbita de una Goldilocks.'); return; }
+    if (this.terraCount(st) >= 2) { yield this.announce(ch, 'Deep Hot Fusion: la terraformación ya se hizo 2 veces (I3b).'); return; }
     if (!this.canDischarge(1)) { yield this.announce(ch, 'Baterías insuficientes.'); return; }
+    if (!(yield this.askYesNo(ch, 'deepHotFusion', 'Deep Hot Fusion («puede»): ¿descargar las baterías 1 paso y expulsar el motor para aumentar 1 gota la hidratación de la Goldilocks?'))) return;
     this.discharge(1); yield* this.loseBlueprint('engine', 'jettison'); yield* this.addDrop(st);
   },
   ISE07: function* () { this.dozyearFlags.noLicErosion = true; yield this.announce(null, 'Este Dozyear, entrar en una LIC crea Nuggets pero no erosiona Blueprints.'); },
@@ -1642,7 +1645,7 @@ const EFFECT = {
     const a = SHAPES.filter(s => !this.mats[c.ideo].shadows.aug[s]); if (a.length) { const s = yield this.ask(c.ideo, 'aug', 'Elige un Aumento:', a.map(x => ({ v: x, label: x }))); this.grantAug(c.ideo, s); yield* this.checkPosthumanByAug(); }
   },
   ISW02: function* () { this.ship.ramjet = true; yield this.announce(null, 'Bussard Ramjet activo: puede descargar las baterías 3 pasos para cambiar la velocidad 1 paso sin quemar combustible.'); },
-  ISW04: function* (ch) { yield* this.moveDustbug(ch); },
+  ISW04: function* (ch) { if (yield* this.deployZeppelins(ch)) return; yield* this.moveDustbug(ch); },
   ISW06: function* (ch) {
     const dests = this.mats[ch].slots.map((s, i) => ({ s, i })).filter(({ s }) => !s.busted && !s.cyb && s.wcs.length < 2);
     const wcs = IDEO_IDS.flatMap(i => this.wcsOnMat(i)); if (!dests.length || !wcs.length) return;
@@ -1718,7 +1721,6 @@ const COST = {
 };
 P.phaseD4 = function* () {
   this.ship.ignitedNow = false;
-  this.ship.orbitD4 = this.ship.orbitStar != null && this.ship.speed === 0;   // I3: misiones orbitales solo si empezó el Dozyear en órbita
   this.ship.zeppelins = false;
   const cells = [];
   for (const id of IDEO_IDS) { const a = this.assign[id]; if (!a) continue; if (a.k === 'maint') cells.push({ id, a }); else if (a.k === 'stadium') cells.push({ id, a }); }
@@ -1748,7 +1750,7 @@ P.taskPossible = function (id, shape, task) {
     case 'aerogel': return !!(this.ship.orbitD4 && st != null && this.hasGasGiant(st) && this.domesticatedGooCount() > 0);
     case 'mhd': return !(bp && bp.fat && !this.ship.ignitedNow);
     case 'foam': return this.allAugCount(shape) >= 3;
-    case 'dropstone': return !!(this.ship.orbitD4 && st != null && this.hasGoldilocks(st) && this.ship.ignitedNow && this.ship.fuel >= 1);
+    case 'dropstone': return !!(this.ship.orbitD4 && st != null && this.hasGoldilocks(st) && this.ship.ignitedNow && this.ship.fuel >= 1 && this.terraCount(st) < 2);
     case 'decant': return this.workerOf(id).kind === 'avatar' && this.ideoCyborgs(id).some(c => c.loc === 'jar') && !!this.bpOf('jars') && this.mats[id].slots.some(x => !x.busted && !x.cyb) && (cost <= 0 || this.canDischarge(cost));
     case 'jarspod': return this.ship.fuel >= 2;
     case 'wisp': case 'dustbug': return cost <= 0 || this.canDischarge(cost);
@@ -1799,7 +1801,7 @@ P.doTask = function* (id, a) {
     }
     case 'dropstone': {
       const st = this.ship.orbitStar;
-      if (!this.ship.orbitD4 || st == null || !this.hasGoldilocks(st) || !this.ship.ignitedNow || this.ship.fuel < 1) { yield* fail(this, 'se requiere órbita de Goldilocks con motor ignitado gastando 1 de combustible'); return; }
+      if (!this.ship.orbitD4 || st == null || !this.hasGoldilocks(st) || !this.ship.ignitedNow || this.ship.fuel < 1 || this.terraCount(st) >= 2) { yield* fail(this, 'se requiere órbita de Goldilocks con motor ignitado gastando 1 de combustible, y la terraformación solo puede hacerse hasta 2 veces (I3b)'); return; }
       this.burnFuel(1); yield* this.addDrop(st); return;
     }
     case 'decant': {
@@ -1827,12 +1829,7 @@ P.doTask = function* (id, a) {
     case 'dustbug': {
       this.discharge(cost);
       const st = this.ship.orbitStar;
-      if (this.ship.orbitD4 && st != null && this.hasGasGiant(st) && this.domesticatedGooCount() > 0) {   // I3a: zepelines en lugar del efecto normal
-        this.addFuel(1); yield this.announce(null, 'Zepelines de repostaje (Dustbug): +1 paso de combustible y un Escudo.');
-        const avail = IDEO_IDS.filter(i => !this.ship.shields.find(s => s.color === i) && this.mats[i].slots[2].busted && this.mats[i].slots[2].shield);
-        if (avail.length) { const sel = yield this.ask(id, 'addShield', 'Zepelines: ¿qué Escudo añadir a la proa?', avail.map(i => ({ v: i, label: 'Escudo ' + NM(i) }))); this.ship.shields.push({ color: sel }); this.unbustSlot(sel, 2); yield this.announce(sel, `Escudo ${NM(sel)} a la proa.`); }
-        return;
-      }
+      if (yield* this.deployZeppelins(id)) return;   // I3a: zepelines en lugar del efecto normal
       yield* this.moveDustbug(id); return;
     }
     case 'jettison': {
@@ -1866,6 +1863,15 @@ P.engineStress = function* () {
 };
 
 // ---------- Dustbug ----------
+// I3a: «schierando un Dustbug (per E2b o una cella di lavoro "MHD Dustbug" con successo) aggiunge uno Scudo e 1 di Carburante (invece dell'effetto regolare)»
+P.deployZeppelins = function* (id) {
+  const st = this.ship.orbitStar;
+  if (!(this.ship.orbitD4 && st != null && this.hasGasGiant(st) && this.domesticatedGooCount() > 0)) return false;
+  this.addFuel(1); yield this.announce(null, 'Zepelines de repostaje (Dustbug): +1 paso de combustible y un Escudo.');
+  const avail = IDEO_IDS.filter(i => !this.ship.shields.find(s => s.color === i) && this.mats[i].slots[2].busted && this.mats[i].slots[2].shield);
+  if (avail.length) { const sel = yield this.ask(id, 'addShield', 'Zepelines: ¿qué Escudo añadir a la proa?', avail.map(i => ({ v: i, label: 'Escudo ' + NM(i) }))); this.ship.shields.push({ color: sel }); this.unbustSlot(sel, 2); yield this.announce(sel, `Escudo ${NM(sel)} a la proa.`); }
+  return true;
+};
 P.moveDustbug = function* (id) {
   const near = this.within(this.ship.pos, 4).filter(n => { const t = this.nodeType(n); return t === 'lic' || (t === 'star' && (this.isHazard(n) || (this.hasGoldilocks(n) && !this.isInhabited(n)))); });
   if (!near.length) { yield this.announce(id, 'No hay destino válido para el Dustbug.'); return; }
@@ -1942,6 +1948,7 @@ P.glassValid = function (star, slot) {
 };
 
 // ---------- Hidratación y habitabilidad (I5, I6) ----------
+P.terraCount = function (st) { return (this.terra && this.terra[st]) || 0; };
 P.addDrop = function* (starNode) {
   const rec = this.explored[starNode]; if (!rec) return;
   this.terra = this.terra || {}; this.terra[starNode] = (this.terra[starNode] || 0);
