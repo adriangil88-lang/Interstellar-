@@ -326,6 +326,7 @@ P.awardMedallion = function (kind, ideo) {
   if (dup) { return false; }
   this.medallions[kind] = ideo; return true;
 };
+P.canAwardMedallion = function (kind, ideo) { const cls = this.medClass(kind); return this.medallions[kind] === ideo || !Object.keys(this.medallions).some(k => k !== kind && this.medallions[k] === ideo && this.medClass(k) === cls); };
 P.giveMedallion = function (kind, ideo) { return this.awardMedallion(kind, ideo); };
 P.addStress = function (ideo, n, why) {
   if (!n) return;
@@ -1900,13 +1901,41 @@ P.snapshotRange = function* (d) {
 P.wispExplore = function* (w, starNode, atSunlens, sunlensNode) {
   const rec = starNode != null ? yield* this.exploreStar(starNode) : null;
   if (rec) {
-    this.awardMedallion('wispExplorer', w.ideo); yield this.announce(w.ideo, `${NM(w.ideo)} recibe el Medallón Explorador (Wisp).`);
-    const det = rec.slots.some(s => s.water.glass && this.glassValid(starNode, s));
-    if (det) { this.awardMedallion('detective', w.ideo); yield this.announce(w.ideo, `${NM(w.ideo)} recibe el Medallón Detective (y puede mirar un Nugget).`); }
+    // I2a: el Explorador (Ultraligero) exige revelar al menos una ficha de planeta nueva de un planeta que EXISTE (I5b, I6a)
+    // I2c: Detective = ficha con lupa de un planeta que existe (diamante/hierro/sirena según el tipo; regla de coppia I6a)
+    // La Sombra de Explorador (cuadrado) admite una sola ficha (B12): si una instantánea cumple las dos condiciones, el jugador elige cuál toma.
+    const cand = [];
+    if (rec.slots.some((s, i) => this.slotHasExistingPlanet(rec, i))) cand.push('wispExplorer');
+    if (rec.slots.some(s => s.water.glass && this.glassValid(starNode, s))) cand.push('detective');
+    const can = cand.filter(k => this.canAwardMedallion(k, w.ideo));
+    let pick = can[0];
+    if (can.length > 1) pick = yield this.ask(w.ideo, 'explorerMedal', 'La instantánea cumple Explorador y Detective, pero tu Sombra de Explorador sólo admite una medalla. ¿Cuál tomas?', can.map(k => ({ v: k, label: k === 'wispExplorer' ? 'Medallón Explorador' : 'Medallón Detective (y mirar un Nugget)' })));
+    if (pick) {
+      this.awardMedallion(pick, w.ideo);
+      yield this.announce(w.ideo, pick === 'wispExplorer' ? `${NM(w.ideo)} recibe el Medallón Explorador (Wisp).` : `${NM(w.ideo)} recibe el Medallón Detective (y puede mirar un Nugget).`);
+    }
   }
   if (atSunlens && this.map.sunlensGalaxy && this.map.sunlensGalaxy.indexOf(sunlensNode) >= 0 && !(this.snapshotDone || (this.snapshotDone = {}))[sunlensNode]) { this.snapshotDone[sunlensNode] = true; this.awardMedallion('galacticExplorer', w.ideo); }
 };
-P.glassValid = function (star, slot) { return true; };
+// ¿Existe algún planeta en la ranura? Ricciolo d'oro: su ficha de aire no es «ninguno» (I5); Troglodita: el icono de la ficha de agua coincide con la ProtoEstrella del mapa (I6a)
+const NEED_ICON = { icy: 'gas', carbon: 'brown', phoenix: 'white' };
+P.slotHasExistingPlanet = function (rec, si) {
+  const sl = rec.slots[si];
+  return sl.worlds.some(w => /^gold/.test(w[0]) ? !!(sl.air && sl.air.kind !== 'none') : NEED_ICON[w[0]] === sl.water.icon);
+};
+// Lupa (I2c): hay 5 fichas. «nucleo de diamante» sólo en planetas fénix, «lluvia de hierro» sólo en planetas de carbono, «civilización Sirena» sólo en lunas heladas;
+// «planeta habitado» exige un Ricciolo d'oro con planeta vivo; «monopolo magnético» exige que algún planeta Troglodita exista por la regla de coppia (I6a).
+P.glassValid = function (star, slot) {
+  const has = t => slot.worlds.some(w => w[0] === t), ic = slot.water.icon;
+  switch (slot.water.glass) {
+    case 'diamond': return has('phoenix') && ic === NEED_ICON.phoenix;
+    case 'iron': return has('carbon') && ic === NEED_ICON.carbon;
+    case 'siren': return has('icy') && ic === NEED_ICON.icy;
+    case 'living': return slot.worlds.some(w => /^gold/.test(w[0])) && !!(slot.air && slot.air.kind === 'living');
+    case 'monopole': return slot.worlds.some(w => NEED_ICON[w[0]] && NEED_ICON[w[0]] === ic);
+  }
+  return false;
+};
 
 // ---------- Hidratación y habitabilidad (I5, I6) ----------
 P.addDrop = function* (starNode) {

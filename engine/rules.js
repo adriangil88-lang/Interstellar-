@@ -70,6 +70,7 @@ P.awardMedallion = function (kind, ideo) {
   if (dup) { return false; }
   this.medallions[kind] = ideo; return true;
 };
+P.canAwardMedallion = function (kind, ideo) { const cls = this.medClass(kind); return this.medallions[kind] === ideo || !Object.keys(this.medallions).some(k => k !== kind && this.medallions[k] === ideo && this.medClass(k) === cls); };
 P.giveMedallion = function (kind, ideo) { return this.awardMedallion(kind, ideo); };
 P.addStress = function (ideo, n, why) {
   if (!n) return;
