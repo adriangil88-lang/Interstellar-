@@ -202,7 +202,7 @@ P.researchDests = function (ideo, card) {
 P.placeResearchedCard = function* (ideo, card) {
   const dests = this.researchDests(ideo, card); if (!dests.length) return false;
   const d = yield this.ask(ideo, 'researchDest', `Investigas «${card.t}». ¿Dónde se coloca? (se mueve al instante)`, dests, { card });
-  if (d.trash) { const tc = this.findWorkcell(d.trash).card; yield* this.discardWorkcell(tc, true, 'descartada'); }
+  if (d.trash) { const tc = this.findWorkcell(d.trash).card; yield* this.discardWorkcell(tc, false, 'descartada'); }   // B6e: los Trabajadores sobre una Workcell descartada mueren
   this.placeWorkcell(card, d.mat, d.slot);
   if (card.earthware) {
     const free = IDEO_IDS.filter(i => this.ideos[i].radioDome.where === 'jar');

@@ -602,7 +602,7 @@ P.researchDests = function (ideo, card) {
 P.placeResearchedCard = function* (ideo, card) {
   const dests = this.researchDests(ideo, card); if (!dests.length) return false;
   const d = yield this.ask(ideo, 'researchDest', `Investigas «${card.t}». ¿Dónde se coloca? (se mueve al instante)`, dests, { card });
-  if (d.trash) { const tc = this.findWorkcell(d.trash).card; yield* this.discardWorkcell(tc, true, 'descartada'); }
+  if (d.trash) { const tc = this.findWorkcell(d.trash).card; yield* this.discardWorkcell(tc, false, 'descartada'); }   // B6e: los Trabajadores sobre una Workcell descartada mueren
   this.placeWorkcell(card, d.mat, d.slot);
   if (card.earthware) {
     const free = IDEO_IDS.filter(i => this.ideos[i].radioDome.where === 'jar');
@@ -1300,24 +1300,36 @@ P.motherhoodRoll = function* (job) {
   const m = w.cyb;
   const fertile = m.hermaphrodite ? [1, 2, 3] : (DATA.fertility[String(m.age)] || []);
   const auto = (this.autoMother && this.autoMother === this.dozyear) || this.wisdom('meskhenet', id);
-  let d = this.d6(), ok = auto || fertile.indexOf(d) >= 0;
+  const rolled = []; let d = this.d6(); rolled.push(d); let ok = auto || fertile.indexOf(d) >= 0;
   const married = this.marriedTo(id).length > 0;
-  if (!ok && (married || this.commanderLaw() === 'polycule')) { const d2 = this.d6(); yield this.announce(id, `Reintento por matrimonio/polycule: ${d} → ${d2}`); d = d2; ok = fertile.indexOf(d) >= 0; }
+  if (!ok && (married || this.commanderLaw() === 'polycule')) { const d2 = this.d6(); rolled.push(d2); yield this.announce(id, `Reintento por matrimonio/polycule: ${d} → ${d2}`); d = d2; ok = fertile.indexOf(d) >= 0; }
   yield this.announce(id, `Tirada de Maternidad de ${m.name}: ${d}${auto ? ' (automático)' : ''} → ${ok ? 'ÉXITO' : 'fracaso'}`);
-  if (d === 6 && !this.wisdom('siddhartha', id)) { this.addStress(id, 1); yield this.announce(id, `${NM(id)} sufre 1 Estrés (6 en Maternidad).`); }
+  // H5a: «Si se tira un 6, la madre sufre 1 Estrés» (cada dado tirado)
+  for (const x of rolled) if (x === 6 && !this.wisdom('siddhartha', id)) { this.addStress(id, 1); yield this.announce(id, `${NM(id)} sufre 1 Estrés (6 en Maternidad).`); }
   if (!ok) return;
-  // Elegir Cyborg de una ideología Dormida (del Jars o Soylent Green Pile) y su aprendizaje en otra ideología
-  const cands = [];
-  for (const c of Object.values(this.cyborgs)) if ((c.loc === 'jar' || c.loc === 'dead') && !this.isIdeoAwake(c.ideo) && c.ideo !== id && !this.posthumanIdeo(c.ideo)) cands.push(c);
+  // H5: «un Cyborg de cualquier ideología Dormida a su elección» (Ricettacoli o Soylent Green); H5c: la Ideología no puede tener ya un Cyborg Despierto ni un recién nacido (A3b) y debe poder hacer sitio (B6b)
+  const cands = this.newbornCandidates(id);
   if (!cands.length) { yield this.announce(id, 'No hay Cyborgs disponibles para nacer.'); return; }
   const pick = yield this.ask(id, 'newborn', `${m.name} da a luz: elige un Cyborg de una ideología Dormida.`, cands.map(c => ({ v: c.id, label: `${c.name} (${NM(c.ideo)}) ${c.loc === 'dead' ? '— de la Soylent Green Pile' : '— de las Jars'}` })));
   const nb = this.cyborgs[pick];
   yield* this.bearNewborn(nb);
 };
+P.slotForNewborn = function (ideo) { return this.mats[ideo].slots.some(s => !s.busted && !s.cyb && s.wcs.every(w => this.trashable(w))); };
+P.newbornCandidates = function (motherIdeo) {
+  const out = [];
+  for (const c of Object.values(this.cyborgs)) {
+    if (c.loc !== 'jar' && c.loc !== 'dead') continue;
+    if (this.isIdeoAwake(c.ideo) || c.ideo === motherIdeo || this.posthumanIdeo(c.ideo)) continue;
+    if (Object.values(this.cyborgs).some(x => x.ideo === c.ideo && x.loc === 'slot' && x.newborn)) continue;   // A3b: un solo Trabajador por Ideología
+    if (!this.slotForNewborn(c.ideo)) continue;
+    out.push(c);
+  }
+  return out;
+};
 P.posthumanIdeo = function (ideo) { return this.posthuman === ideo && false; };
 P.bearNewborn = function* (nb) {
   const id = nb.ideo; const mat = this.mats[id];
-  const freeSlots = mat.slots.map((s, i) => ({ s, i })).filter(({ s }) => !s.busted && !s.cyb);
+  const freeSlots = mat.slots.map((s, i) => ({ s, i })).filter(({ s }) => !s.busted && !s.cyb && s.wcs.every(w => this.trashable(w)));   // B6b: solo se eliminan Workcells sin fichas
   if (!freeSlots.length) { yield this.announce(id, 'No hay ranura libre para el recién nacido.'); return; }
   const opts = [];
   for (const { s, i } of freeSlots) { if (!s.wcs.length) opts.push({ v: { slot: i }, label: `Ranura ${i + 1}` }); else opts.push({ v: { slot: i, trash: true }, label: `Ranura ${i + 1} (descartando sus Workcells)` }); }
