@@ -2515,7 +2515,7 @@ class Learner {
     this.w = {}; this.baseline = 0.2; this.games = 0; this.lr = opts.lr || 0.15; this.temp = opts.temp || 1.0; this.eps = opts.eps != null ? opts.eps : 0.05;
     this.traj = []; this.rand = opts.rand || Math.random; this.load();
   }
-  load() { try { const s = this.store.get(); if (s) { const o = JSON.parse(s); this.w = o.w || {}; this.baseline = o.baseline != null ? o.baseline : 0.2; this.games = o.games || 0; } } catch (e) {} }
+  load() { try { const s = this.store.get(); if (s) { const o = JSON.parse(s); const okW = o && typeof o.w === 'object' && o.w !== null && !Array.isArray(o.w); this.w = okW ? o.w : {}; if (okW) for (const k of Object.keys(this.w)) if (typeof this.w[k] !== 'number' || !isFinite(this.w[k])) delete this.w[k]; this.baseline = o && typeof o.baseline === 'number' && isFinite(o.baseline) ? o.baseline : 0.2; this.games = o && typeof o.games === 'number' && isFinite(o.games) ? o.games : 0; } } catch (e) {} }
   save() { try { this.store.set(JSON.stringify({ w: this.w, baseline: this.baseline, games: this.games })); } catch (e) {} }
   features(q, opt, ctx) {
     const s = q.kind + '|' + sig(opt.v);
