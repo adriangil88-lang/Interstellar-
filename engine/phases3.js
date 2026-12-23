@@ -40,9 +40,14 @@ P.phaseD4 = function* () {
     this.taskDone[c.id] = true;
     yield* this.doTask(c.id, cur);   // la asignación VIGENTE (E1c: el Comandante pudo reasignarlo a otra celda)
   }
+  // Earth Data ISED01 «MHD Surfing Wings» (Phase D4): el Comandante PUEDE decelerar 1 paso si la nave se ha movido 2 o más espacios (su último movimiento de D5); sin coste de combustible ni baterías y sin Estrés de motor (no es ignición)
+  if (this.surfWingsActive() && this.ship.speed > 0 && (this.ship.lastMoved || 0) >= 2) {
+    if (yield this.askYesNo(this.helmIdeo(), 'surfWings', 'MHD Surfing Wings (Earth Data): ¿el Comandante decelera 1 paso (la nave se movió 2 o más espacios)?')) { this.setSpeed(this.ship.speed - 1); yield this.announce(null, `MHD Surfing Wings: Exodus decelera 1 paso (velocidad ${this.ship.speed}).`); }
+  }
   // E4a: los avisos de masa seca se resuelven «subito dopo il movimento della nave» (final de D5), no antes
   yield* this.endgameCheck();
 };
+P.surfWingsActive = function () { return Object.values(this.earthData).some(e => e.faceup && e.id === 'ISED01'); };
 P.cellName = function (a) { const bp = this.ship.bps.find(b => b.shape === a.shape); const c = bp && this.maintCells(bp).find(x => x.id === a.cell); return c ? c.name : a.cell; };
 P.bpOf = function (shape) { return this.ship.bps.find(b => b.shape === shape); };
 P.taskCost = function (task, fat) { const c = COST[task]; if (!c) return 0; if (c.any != null) return c.any; return fat ? (c.fat || 0) : (c.skinny || 0); };
@@ -355,6 +360,7 @@ P.helmDecisions = function* () {
 };
 P.moveStarship = function* (fixedSteps) {
   const sh = this.ship; let speed = fixedSteps != null ? fixedSteps : sh.speed;   // C9e: el primer Dozyear de Project Forward mueve sólo 2 espacios
+  sh.lastMoved = 0;
   if (speed === 0) { yield* this.arriveAt(sh.pos); yield* this.orientShip(); return; }   // D5f/D5k: a velocidad 0 la nave puede orientarse en cualquier dirección
   // d) ballistic move, siguiendo el camino; en intersecciones decide el Comandante (no volver atrás)
   const passed = [];
@@ -367,6 +373,7 @@ P.moveStarship = function* (fixedSteps) {
     else nx = yield this.ask(this.helmIdeo(), 'path', 'Comandante: elige el camino en la intersección.', nexts.map(n => ({ v: n, label: 'Hacia espacio ' + n, node: n })));
     (sh.hist = sh.hist || []).push(sh.pos); sh.prev = sh.pos; sh.pos = nx; passed.push(nx);
   }
+  sh.lastMoved = passed.length;
   // Eventos tras completar el movimiento
   for (let pi = 0; pi < passed.length; pi++) { yield* this.onEnterSpace(passed[pi], { final: pi === passed.length - 1 }); if (this.over) return; }   // «final» = último espacio del movimiento (no cualquier visita al mismo nodo)
   yield* this.orientShip();
