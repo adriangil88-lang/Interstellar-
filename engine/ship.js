@@ -131,9 +131,13 @@ P.slenderize = function* (shape, chief, opts) {
   for (const id of IDEO_IDS) {
     const a = this.assign[id];
     if (a && a.k === 'maint' && a.shape === shape && !valid.has(a.cell)) {
-      const free = this.maintCells(bp).filter(c => !c.worker);
+      if (this.taskDone && this.taskDone[id]) continue;   // E1c: solo los que NO han cumplido aún su Compito
       this.releaseCell(id);
-      if (free.length) { const r = yield this.ask(this.helmIdeo(), 'reassignCell', `El Comandante reasigna al Trabajador de ${NM(id)} a una celda libre.`, free.map(c => ({ v: c.id, label: c.name }))); const as = { k: 'maint', shape, cell: r }; this.assign[id] = as; this.occupyCell(as, id); }
+      // E1c: «un nuovo Compito di Manutenzione non occupato, incluso il Nuovo Progetto Snello»: cualquier celda libre de cualquier Blueprint o Escudo
+      const isCyb = this.workerOf(id).kind === 'cyborg'; const free = [];
+      for (const b of this.ship.bps) { if (b.goo) continue; for (const c of this.maintCells(b)) if (!c.worker && !(c.id === 'decant' && isCyb)) free.push({ v: { k: 'maint', shape: b.shape, cell: c.id }, label: `${b.shape}: ${c.name}` }); }
+      for (const sh of this.ship.shields) for (const c of this.shieldCells(sh)) if (!c.worker) free.push({ v: { k: 'maint', shape: 'shield', color: sh.color, cell: c.id }, label: `Escudo ${sh.color}: ${c.name}` });
+      if (free.length) { const as = yield this.ask(this.helmIdeo(), 'reassignCell', `El Comandante reasigna al Trabajador de ${NM(id)} a una celda de Mantenimiento libre.`, free); this.assign[id] = Object.assign({}, as); this.occupyCell(as, id); }
     }
   }
   if (!opts.noShield) {
@@ -154,11 +158,20 @@ P.resolveNotices = function* () {
     const o = [{ v: null, label: 'Nada' }];
     if (this.ship.speed < 4) o.push({ v: 'up', label: 'Velocidad +1' });
     if (this.ship.speed > 0) o.push({ v: 'down', label: 'Velocidad −1' });
-    const nb = this.map.adj[this.ship.pos] || [];
-    for (const n of nb) o.push({ v: { move: n }, label: 'Mover la nave 1 espacio → ' + n, node: n });
+    // E4a: «spostare l'astronave di 1 spazio (avanti o indietro, senza cambiare direzione)»: avanti = hacia donde mira, atrás = el espacio del que vino
+    const sh = this.ship; const nb = this.map.adj[sh.pos] || [];
+    const fwd = sh.facing != null && nb.indexOf(sh.facing) >= 0 ? sh.facing : null; const back = sh.prev != null && nb.indexOf(sh.prev) >= 0 ? sh.prev : null;
+    if (fwd != null) o.push({ v: { move: fwd, dir: 'fwd' }, label: 'Mover la nave 1 espacio hacia delante → ' + fwd, node: fwd });
+    if (back != null && back !== fwd) o.push({ v: { move: back, dir: 'back' }, label: 'Mover la nave 1 espacio hacia atrás → ' + back, node: back });
     const r = yield this.ask(this.helmIdeo(), 'massNotice', 'Aviso de masa seca: cambia la velocidad 1 paso o mueve la nave 1 espacio (no es ignición).', o);
     if (r === 'up') this.setSpeed(this.ship.speed + 1); else if (r === 'down') this.setSpeed(this.ship.speed - 1);
-    else if (r && r.move != null) { this.ship.prev = this.ship.pos; this.ship.pos = r.move; yield this.announce(null, 'La nave se desplaza 1 espacio.'); yield* this.onEnterSpace(r.move, { noPhaseMove: true }); }
+    else if (r && r.move != null) {
+      const old = this.ship.pos; this.ship.hist = this.ship.hist || [];
+      if (r.dir === 'back') { this.ship.hist.pop(); this.ship.prev = this.ship.hist.length ? this.ship.hist[this.ship.hist.length - 1] : null; this.ship.pos = r.move; this.ship.facing = old; }   // sin cambiar de dirección: sigue mirando hacia delante
+      else { this.ship.hist.push(old); this.ship.prev = old; this.ship.pos = r.move; }
+      yield this.announce(null, 'La nave se desplaza 1 espacio.'); yield* this.onEnterSpace(r.move, { noPhaseMove: true });
+      if (r.dir !== 'back' && !this.over) yield* this.orientShip();
+    }
   }
 };
 

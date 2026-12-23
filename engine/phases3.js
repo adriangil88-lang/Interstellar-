@@ -25,6 +25,7 @@ const COST = {
 P.phaseD4 = function* () {
   this.ship.ignitedNow = false;
   this.ship.zeppelins = false;
+  this.taskDone = {};   // E1c: quién ya cumplió su Compito de Mantenimiento este Dozyear
   const cells = [];
   for (const id of IDEO_IDS) { const a = this.assign[id]; if (!a) continue; if (a.k === 'maint') cells.push({ id, a }); else if (a.k === 'stadium') cells.push({ id, a }); }
   let rest = cells.slice();
@@ -34,10 +35,12 @@ P.phaseD4 = function* () {
     if (rest.length === 1) c = rest[0];
     else c = yield this.ask(this.helmIdeo(), 'maintOrder', 'Comandante: elige qué celda de mantenimiento se resuelve ahora (D4).', rest.map(x => ({ v: x, label: x.a.k === 'stadium' ? `Stadium (${NM(x.id)})` : `${NM(x.id)}: ${x.a.shape} · ${this.cellName(x.a)}` })));
     rest = rest.filter(x => x !== c);
-    if (!this.assign[c.id] || this.assign[c.id] !== c.a && this.assign[c.id].k !== c.a.k) { continue; }   // el trabajador pudo morir/ser reasignado
-    yield* this.doTask(c.id, c.a);
+    const cur = this.assign[c.id];
+    if (!cur || cur.k !== c.a.k) { continue; }   // el trabajador pudo morir
+    this.taskDone[c.id] = true;
+    yield* this.doTask(c.id, cur);   // la asignación VIGENTE (E1c: el Comandante pudo reasignarlo a otra celda)
   }
-  yield* this.resolveNotices();
+  // E4a: los avisos de masa seca se resuelven «subito dopo il movimento della nave» (final de D5), no antes
   yield* this.endgameCheck();
 };
 P.cellName = function (a) { const bp = this.ship.bps.find(b => b.shape === a.shape); const c = bp && this.maintCells(bp).find(x => x.id === a.cell); return c ? c.name : a.cell; };
@@ -361,11 +364,15 @@ P.moveStarship = function* (fixedSteps) {
     let nx;
     if (nexts.length === 1) nx = nexts[0];
     else nx = yield this.ask(this.helmIdeo(), 'path', 'Comandante: elige el camino en la intersección.', nexts.map(n => ({ v: n, label: 'Hacia espacio ' + n, node: n })));
-    sh.prev = sh.pos; sh.pos = nx; passed.push(nx);
+    (sh.hist = sh.hist || []).push(sh.pos); sh.prev = sh.pos; sh.pos = nx; passed.push(nx);
   }
   // Eventos tras completar el movimiento
   for (let pi = 0; pi < passed.length; pi++) { yield* this.onEnterSpace(passed[pi], { final: pi === passed.length - 1 }); if (this.over) return; }   // «final» = último espacio del movimiento (no cualquier visita al mismo nodo)
-  // k) orientación final
+  yield* this.orientShip();
+};
+// D5k: orientación final (no puede ser de donde vino)
+P.orientShip = function* () {
+  const sh = this.ship;
   const fw = this.map.adj[sh.pos].filter(n => n !== sh.prev);
   if (fw.length > 1) sh.facing = yield this.ask(this.helmIdeo(), 'facing', 'Comandante: orientación final de Exodus (no puede ser de donde vino).', fw.map(n => ({ v: n, label: 'Hacia ' + n, node: n })));
   else sh.facing = fw[0] != null ? fw[0] : null;
