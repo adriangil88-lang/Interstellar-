@@ -84,7 +84,7 @@ P.bustSlot = function* (matId, idx, o) {
     }
   }
   // La ranura queda busted: mueren Trabajadores y se descartan Workcells
-  if (s.cyb && !rescued) { const c = s.cyb; s.cyb = null; c.loc = 'slot'; yield* this.killCyborg(c, 'ranura destruida'); }
+  if (s.cyb && !rescued) { const c = s.cyb; s.cyb = null; c.loc = 'slot'; c.mat = matId; c.slot = idx; yield* this.killCyborg(c, 'ranura destruida'); }
   for (const w of s.wcs.slice()) yield* this.discardWorkcell(w, false, 'ranura destruida');
   s.busted = true; if (o.shield) s.shield = true;
 };

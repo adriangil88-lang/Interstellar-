@@ -59,6 +59,14 @@ P.setupGame = function* () {
   yield this.announce(null, 'Preparación completa. Empieza el Dozyear 1.');
 };
 
+// Huella del estado que puede cambiar con el paso de los Dozyears (sin el número de Dozyear, el registro ni el orden de mazos)
+P.stalemateKey = function (structural) {
+  const sh = this.ship; const ids = Object.keys(this.mats);
+  const base = [sh.bps.map(b => [b.shape, b.fat, !!b.goo]), sh.shields.length, (sh.bow || []).length, sh.charge, sh.fuel, sh.speed, sh.pos, sh.orbitStar,
+    Object.values(this.cyborgs).map(c => [c.loc, c.age]), Object.keys(this.medallions || {}).length, (this.cosmos || []).length, this.commander, ids.map(i => this.mats[i].stress)];
+  if (structural) return JSON.stringify(base);
+  return JSON.stringify([base, ids.map(i => { const m = this.mats[i]; return [m.shadows ? Object.keys(m.shadows.aug || {}).length : 0, m.slots.map(x => (x.wcs || []).length)]; }), Object.values(this.goo || {}).map(x => x && x.state), (this.marriages || []).length]);
+};
 // ---------- Ciclo principal ----------
 P.play = function* () {
   yield* this.setupGame();
@@ -70,6 +78,16 @@ P.play = function* () {
       yield* this.runPhase(ph);
       if (this.over) break;
       yield* this.checkElection();
+    }
+    // Salvaguarda (NO está en el reglamento): nave fantasma estancada. Sin ninguna Ideología Despierta y sin que cambie el estado durante 12 Dozyears seguidos
+    // (o la estructura de nave y tripulación durante 40, aunque las Workcells sigan rotando) la partida no terminaría nunca: misión fallida.
+    if (!this.over) {
+      const awake = this.awakeIdeos().length;
+      const fp = this.stalemateKey(false);
+      if (!awake && fp === this._stalKey) this._stalN = (this._stalN || 0) + 1; else { this._stalN = 0; this._stalKey = fp; }
+      const sk = this.stalemateKey(true);
+      if (!awake && sk === this._stalKey2) this._stalN2 = (this._stalN2 || 0) + 1; else { this._stalN2 = 0; this._stalKey2 = sk; }
+      if (this._stalN >= 12 || this._stalN2 >= 40) { this.over = { reason: 'stalemate' }; yield this.announce(null, 'Nave fantasma estancada: durante muchos Dozyears no ha cambiado nada y nadie puede actuar. Misión fallida.'); }
     }
   }
   yield* this.finalScore();

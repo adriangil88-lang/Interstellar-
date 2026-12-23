@@ -162,16 +162,21 @@ P.isInhabited = function (n) { return (this.adamEve || []).some(p => p.star === 
 P.dustbugAt = function (n) { return this.dustbugs.find(b => b.pos === n); };
 
 // ---------- Exploración (I1) ----------
+// Ficha de aire de la ranura si la hay (una por Goldilocks); rec.air queda como la primera por compatibilidad
+P.airOf = function (rec, si) { const sl = rec.slots[si]; return sl && sl.air !== undefined ? sl.air : rec.air; };
 P.exploreStar = function* (starNode, opts) {
   opts = opts || {};
   const sys = this.systemOf(starNode); if (!sys) return false;
   if (this.explored[starNode]) return false;
   const rec = { slots: [], air: null };
-  // Goldilocks: ficha de aire según el color del Goldilocks
-  const gl = (sys.slots || []).flat().find(w => /^gold/.test(w[0]));
-  if (gl) { const pile = gl[0] === 'gold_y' ? this.chitPiles.yellow : this.chitPiles.red; rec.air = pile.shift() || { kind: 'none' }; }
-  let revealed = false;
-  for (const sl of (sys.slots || [])) { const wc = this.chitPiles.water.shift() || { drops: 0, icon: null, glass: null }; rec.slots.push({ water: wc, worlds: sl }); }
+  // B11/I1: cada Goldilocks lleva su propia ficha de aire (según su color), de izquierda a derecha; 61 Cygni A/B tiene DOS Goldilocks amarillas
+  for (const sl of (sys.slots || [])) {
+    const gl = sl.find(w => /^gold/.test(w[0]));
+    let air = null; if (gl) { const pile = gl[0] === 'gold_y' ? this.chitPiles.yellow : this.chitPiles.red; air = pile.shift() || { kind: 'none' }; }
+    const wc = this.chitPiles.water.shift() || { drops: 0, icon: null, glass: null };
+    rec.slots.push({ water: wc, worlds: sl, air });
+    if (air && !rec.air) rec.air = air;
+  }
   this.explored[starNode] = rec;
   yield this.announce(null, `Exploración de ${this.starName(starNode)}: se revelan las fichas de planeta.${this.chitsPlaceholder ? ' (¡Fichas PROVISIONALES!)' : ''}`, { star: starNode });
   return rec;
@@ -214,7 +219,7 @@ P.worldInfo = function (starNode, slotIdx, wi, party) {
   const w = rec.slots[slotIdx].worlds[wi]; const type = w[0]; const water = rec.slots[slotIdx].water;
   const habF = this.dozyearFlags.habit; const sys = this.systemOf(starNode);
   if (/^gold/.test(type)) {
-    const air = rec.air || { kind: 'none' };
+    const air = this.airOf(rec, slotIdx) || { kind: 'none' };
     if (air.kind === 'none') return { kind: 'none', habitable: false, reason: 'Sin Goldilocks' };
     const h = this.hydration(starNode, slotIdx, w[1]);
     let ok;

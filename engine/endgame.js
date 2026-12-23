@@ -163,7 +163,7 @@ P.matScore = function (id, reality) {
 P.realityFinal = function () { const nuggets = this.allNuggets().concat(this.cosmos); return this.reality; };
 P.finalScore = function* () {
   const o = this.over || {}; const rea = this.reality;
-  if (o.reason === 'extinct' || o.reason === 'abort') { this.result = { outcome: 'failure', reason: o.reason }; yield this.announce(null, 'Fin de la misión: FRACASO.'); return; }
+  if (o.reason === 'extinct' || o.reason === 'abort' || o.reason === 'stalemate') { this.result = { outcome: 'failure', reason: o.reason }; yield this.announce(null, 'Fin de la misión: FRACASO.'); return; }
   const female = this.liveCybs().some(c => (c.loc === 'slot' || c.loc === 'jar' || c.loc === 'landed') && this.isFemale(c)) || (this.cyborgs.posthuman && this.cybAlive(this.cyborgs.posthuman));
   const arrived = o.reason === 'arrival' || (this.adamEve || []).some(p => p.cyb.some(i => this.cyborgs[i].loc === 'landed'));
   const per = {}; let total = 0;

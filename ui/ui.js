@@ -173,7 +173,7 @@ function tapMap(x, y) {
 function nodeInfo(n) {
   let t = `<h3>${n.name || ({ lic: 'LIC (nube de Oort local)', sunlens: 'Sunlens', amat: 'Chorro Amat', space: 'Espacio' })[n.type]}</h3>`;
   if (n.type === 'sunlens') t += `<p>Apunta a: ${G.map.sunlensName[n.id] || '?'}</p>`;
-  const ex = G.explored[n.id]; if (ex) { t += '<p><b>Explorada</b></p>'; if (ex.air) t += `<p>Ficha de aire: ${ex.air.kind === 'none' ? 'Sin Goldilocks' : ex.air.kind === 'living' ? 'Planeta vivo' : 'necesita ' + ex.air.need.goo + ' Goo y ' + ex.air.need.nug + ' Nuggets'}</p>`;
+  const ex = G.explored[n.id]; if (ex) { t += '<p><b>Explorada</b></p>'; ex.slots.forEach((sl, i) => { const a = sl.air; if (a) t += `<p>Ficha de aire${ex.slots.length > 1 ? ' (ranura ' + (i + 1) + ')' : ''}: ${a.kind === 'none' ? 'Sin Goldilocks' : a.kind === 'living' ? 'Planeta vivo' : 'necesita ' + a.need.goo + ' Goo y ' + a.need.nug + ' Nuggets'}</p>`; });
     ex.slots.forEach((s, si) => { t += `<p>${s.worlds.map(w => w[1]).join(' / ')}: ${s.water.drops} gota(s)${s.water.icon ? ', icono ' + s.water.icon : ''}${s.water.glass ? ', 🔍' + s.water.glass : ''}</p>`; }); }
   else if (n.type === 'star') t += '<p>Sin explorar.</p>';
   modal(t + '<button class="big" onclick="IS_UI.close()">Cerrar</button>');
