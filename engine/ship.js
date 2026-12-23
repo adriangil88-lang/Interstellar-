@@ -17,7 +17,7 @@ P.noteDryMass = function () {
 // ---------- Baterías (H2a) ----------
 P.chargeOf = function () { return this.ship.charge; };
 P.canDischarge = function (n) { return this.ship.charge - n >= 1; };
-P.discharge = function (n) { this.ship.charge = Math.max(1, this.ship.charge - n); };
+P.discharge = function (n) { if (this.ship.batteriesFull) return; /* ISE04 «O»: sin dados de carga las baterías siempre están completamente cargadas (el coste de descarga se paga pero nunca baja) */ this.ship.charge = Math.max(1, this.ship.charge - n); };
 P.hasBatteries = function () { return !!this.ship.bps.find(b => b.shape === 'batteries'); };
 // ---------- Combustible/velocidad ----------
 P.fuelNow = function () { return this.ship.fuel; };          // índice 0..6
