@@ -1846,7 +1846,7 @@ P.taskPossible = function (id, shape, task) {
     case 'mhd': return !(bp && bp.fat && !this.ship.ignitedNow);
     case 'foam': return this.allAugCount(shape) >= 3;
     case 'dropstone': return !!(this.ship.orbitD4 && st != null && this.hasGoldilocks(st) && this.ship.ignitedNow && this.ship.fuel >= 1 && this.terraCount(st) < 2);
-    case 'decant': return this.workerOf(id).kind === 'avatar' && this.ideoCyborgs(id).some(c => c.loc === 'jar') && !!this.bpOf('jars') && this.mats[id].slots.some(x => !x.busted && !x.cyb) && (cost <= 0 || this.canDischarge(cost));
+    case 'decant': return this.workerOf(id).kind === 'avatar' && this.ideoCyborgs(id).some(c => c.loc === 'jar') && !!this.bpOf('jars') && this.slotForNewborn(id) && (cost <= 0 || this.canDischarge(cost));
     case 'jarspod': return this.ship.fuel >= 2;
     case 'wisp': case 'dustbug': return cost <= 0 || this.canDischarge(cost);
     case 'outbreak': return this.ship.bps.some(b => !b.goo && this.goo[b.shape].state !== 'domesticated');
@@ -1903,7 +1903,7 @@ P.doTask = function* (id, a) {
       if (w.kind !== 'avatar') { yield* fail(this, 'solo un Avatar puede decantar'); return; }
       const emb = this.ideoCyborgs(id).filter(c => c.loc === 'jar');
       if (!emb.length || !this.bpOf('jars')) { yield* fail(this, 'no hay embriones'); return; }
-      const free = this.mats[id].slots.findIndex(s => !s.busted && !s.cyb); if (free < 0) { yield* fail(this, 'no hay ranura libre'); return; }
+      const free = this.slotForNewborn(id) ? 0 : -1; if (free < 0) { yield* fail(this, 'no hay ranura libre'); return; }
       const pk = emb.length === 1 ? emb[0].id : yield this.ask(id, 'embryo', 'Elige el embrión a decantar:', emb.map(c => ({ v: c.id, label: c.name })));
       this.discharge(cost); yield* this.bearNewborn(this.cyborgs[pk]); this.cyborgs[pk].orphan = true; return;
     }
