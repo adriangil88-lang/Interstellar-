@@ -105,6 +105,9 @@ P.loseBlueprint = function* (shape, cause) {
   // c) Workcells y Agenda de esa forma
   for (const id of IDEO_IDS) for (const w of this.wcsOnMat(id)) if (w.shape === shape) yield* this.discardWorkcell(w, false, 'forma perdida');
   this.decks[shape] = this.decks[shape].filter(c => false);   // las descartadas quedan fuera de juego (la forma ya no existe)
+  // E4c: «Eliminare tutte le Workcell e le Carte Agenda con un progetto di Workcell di un Progetto perso»: también la Agenda aún en la mano del Comandante y las del mazo de Agenda
+  if (this.commanderAgenda && this.commanderAgenda.shape === shape) this.commanderAgenda = null;
+  this.agenda = this.agenda.filter(c => c.shape !== shape);
   this.lostShapes = (this.lostShapes || {}); this.lostShapes[shape] = true;
   // d) efectos específicos
   if (shape === 'jars') {

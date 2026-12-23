@@ -46,13 +46,13 @@ P.killCyborg = function* (c, why) {
   if (this.assign[c.ideo] && this.workerOf(c.ideo).cyb === c) delete this.assign[c.ideo];
   if (c.posthuman) { this.posthuman = null; this.posthumanGone = true; c.posthuman = false; }   // su carta sale del juego
   c.loc = 'dead'; c.mat = null; c.slot = null; c.newborn = false;
+  if (wasCmdr) { this.commanderCyb = null; this.needElection = 'commanderDied'; }   // el estado de mando se actualiza antes de cualquier aviso
   this.soylent.push(c.id);
   yield this.announce(null, `${c.name} muere (${why || 'causa desconocida'}).`);
   // Matrimonios: viudedad (F4d)
   this.widow(c);
   // Medallón Founder (B12): el último en tener ambos Cyborgs en la Soylent Green Pile
   yield* this.checkFounder(c.ideo);
-  if (wasCmdr) { this.commanderCyb = null; this.needElection = 'commanderDied'; }
   return prevAssign;
 };
 // F4ci: al disolverse un matrimonio (muerte o divorcio) el anillo colocado vuelve a su trapecio (solo ESE anillo: con poligamia otros matrimonios usan otros anillos)
