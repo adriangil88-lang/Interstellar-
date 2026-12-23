@@ -112,7 +112,7 @@ P.stalemateKey = function (structural) {
 P.play = function* () {
   yield* this.setupGame();
   while (!this.over) {
-    this.dozyear++;
+    this.dozyear++; this.phase = this.forward && this.dozyear === 1 ? 'D5' : 'D1';   // D.a: el cilindro de fase empieza cada Dozyear en D1 (el anuncio no puede llevar la fase D7 del Dozyear anterior)
     yield this.announce(null, `— Dozyear ${this.dozyear} —`);
     if (this.forward && this.dozyear === 1) { yield* this.forwardFirstDozyear(); continue; }
     for (const ph of ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7']) {
