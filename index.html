@@ -80,7 +80,9 @@ class Game {
     this.seed = opts.seed != null ? opts.seed : (Date.now() & 0xffffffff);
     this.rand = mulberry32(this.seed);
     this.nPlayers = opts.players || 2;
-    this.seatsAI = opts.ai || [];             // lista de asientos controlados por IA
+    this.seatsAI = opts.ai || [];
+    this.combined = opts.combined || null;    // C8: Partida Combinada (ver setupGame)
+    this.forward = !!opts.forward;            // C9: variante Project Forward             // lista de asientos controlados por IA
     this.log = [];
     this.uid = 1;
     this.dozyear = 0;
@@ -405,33 +407,35 @@ P.ideoName = IDEO_NAME;
 // ---------- SETUP (C1–C7): decisiones del Comandante ----------
 P.setupGame = function* () {
   this.phase = 'setup';
-  // C2: ideología aleatoria con hembra despierta -> Comandante
-  const cmdr = this.pick(IDEO_IDS);
+  const cb = this.combined;   // C8: {colors:[ideología por asiento], isobanker, command, propulsion, augments:{id:[formas]}, leanWardens:[ids], leanLife:[ids], isototal:'max'|'crisis'|'reckless', exit:'jsj'|'other', robotEmancipation, promo:id}
+  const owned = {}; const left = SEATS[this.nPlayers].slice();
+  const claim = (id, s) => { if (owned[id] != null) return; owned[id] = s; this.mats[id].controlledBy = s; left[s]--; };
+  if (cb) {
+    // C8a: cada jugador empieza con la plancia de su color del Módulo 4; las demás se reparten por C1a
+    (cb.colors || []).forEach((c, s) => { if (c && s < this.nPlayers && IDEO_IDS.indexOf(c) >= 0) claim(c, s); });
+    // las Ideologías de las medallas pentagonales (isobanker, comando) han de tener asiento aunque su color no estuviera en el Módulo 4 o haya un solo jugador
+    for (const k of ['command', 'isobanker']) if (cb[k] && IDEO_IDS.indexOf(cb[k]) >= 0 && owned[cb[k]] == null) claim(cb[k], 0);
+  }
+  // C2: ideología aleatoria con hembra despierta -> Comandante (C8c: quien tenga la medalla de comando)
+  const cmdr = cb && cb.command && IDEO_IDS.indexOf(cb.command) >= 0 ? cb.command : this.pick(IDEO_IDS);
   const female = this.cybAt(cmdr, 'F');
   this.commander = cmdr;
-  // Reparto provisional de playmats a asientos (seat0 = Comandante). Primer oficial se elige luego (C2d).
-  const caps = SEATS[this.nPlayers].slice();
-  this.mats[cmdr].controlledBy = 0;
-  const left = caps.slice(); left[0]--;
+  if (owned[cmdr] == null) claim(cmdr, left.findIndex(x => x > 0) >= 0 ? left.findIndex(x => x > 0) : 0);
   const placeAwake = (cyb, mat) => { cyb.loc = 'slot'; cyb.mat = mat; cyb.slot = 1; this.mats[mat].slots[1].cyb = cyb; };
   placeAwake(female, cmdr);
   this.commanderCyb = female.id;
   this.mats[cmdr].shadows.star = true;       // estrella en Commander Shadow del trapecio; la otra está en la placa
   yield this.announce(cmdr, `Comandante inicial: ${female.name} (${IDEO_NAME(cmdr)}). Empieza Despierta en la ranura de Soporte Vital con ambas estrellas de mando.`);
-  // Primer Oficial (C2d): un varón de otra ideología
+  // Primer Oficial (C2d): un varón de otra ideología. C8b: lo elige quien tenga la medalla de isobanker
+  const chooser = cb && cb.isobanker && IDEO_IDS.indexOf(cb.isobanker) >= 0 ? cb.isobanker : cmdr;
   const cands = IDEO_IDS.filter(i => i !== cmdr).map(i => ({ v: i, label: this.cybAt(i, 'M').name + ' (' + IDEO_NAME(i) + ')' }));
-  const fm = yield this.ask(cmdr, 'firstMate', 'Elige tu Primer Oficial (varón de otra ideología):', cands);
+  const fm = yield this.ask(chooser, 'firstMate', 'Elige tu Primer Oficial (varón de otra ideología):', cands);
   this.firstMate = fm;
   const male = this.cybAt(fm, 'M');
   placeAwake(male, fm);
   // Asientos
-  let seatFM = this.nPlayers > 1 ? 1 : 0;
-  this.mats[fm].controlledBy = seatFM; left[seatFM]--;
-  const rest = IDEO_IDS.filter(i => i !== cmdr && i !== fm);
-  for (const i of rest) {
-    let s = left.findIndex(x => x > 0);
-    this.mats[i].controlledBy = s; left[s]--;
-  }
+  if (owned[fm] == null) { const s = this.nPlayers > 1 && left[1] > 0 ? 1 : (left.findIndex(x => x > 0) >= 0 ? left.findIndex(x => x > 0) : 0); claim(fm, s); }
+  for (const i of IDEO_IDS) if (owned[i] == null) { const s = left.findIndex(x => x > 0); claim(i, s >= 0 ? s : 0); }
   for (const p of this.players) p.ideos = IDEO_IDS.filter(i => this.mats[i].controlledBy === p.seat);
   yield this.announce(fm, `Primer Oficial: ${male.name} (${IDEO_NAME(fm)}), en la ranura de Soporte Vital.`);
   // Estado de dados: Avatares a las Jars, resto en trapecio (representado por assign vacío)
@@ -449,9 +453,48 @@ P.setupGame = function* () {
     const take = yield this.askYesNo(cmdr, 'agenda', '¿Tomar 1 carta de Agenda al azar, oculta, como Comandante (C2f)?');
     if (take) { this.commanderAgenda = this.agenda.shift(); yield this.announce(cmdr, 'Has tomado una carta de Agenda (oculta).'); }
   }
+  if (cb) yield* this.applyCombinedSetup(cb);
+  if (this.forward) yield* this.applyForwardSetup();
   yield this.announce(null, 'Preparación completa. Empieza el Dozyear 1.');
 };
 
+// ---------- C8: Modificaciones del Setup para una Partida Combinada ----------
+const TANKS = { max: 220, crisis: 130, reckless: 80 };
+P.applyCombinedSetup = function* (cb) {
+  const ok = id => id && IDEO_IDS.indexOf(id) >= 0;
+  // b/c/d: medallas pentagonales (4 VP cada una, B12g); no están limitadas a una ficha por Sombra
+  if (ok(cb.isobanker)) { this.medallions.isobanker = cb.isobanker; yield this.announce(cb.isobanker, `${IDEO_NAME(cb.isobanker)} traslada la medalla de Isobanker a su Sombra pentagonal (C8b).`); }
+  if (ok(cb.command)) { this.medallions.command = cb.command; yield this.announce(cb.command, `${IDEO_NAME(cb.command)} traslada la medalla de Comando a su Sombra pentagonal (C8c).`); }
+  if (ok(cb.propulsion)) { this.medallions.propulsion = cb.propulsion; yield this.announce(cb.propulsion, `${IDEO_NAME(cb.propulsion)} traslada la medalla de Propulsión a su Sombra pentagonal (C8d).`); }
+  // e: Aumentos de los colonos del Módulo 4 (máximo 1 por tipo y plancia); un Aumento de Melma empieza como Guardianes Domesticados
+  for (const id of Object.keys(cb.augments || {})) { if (!ok(id)) continue; for (const sh of new Set(cb.augments[id])) {
+    if (sh === 'goo') { this.domesticateGoo('wardens', id); this.mats[id].shadows.goo.wardens = true; yield this.announce(id, `${IDEO_NAME(id)} empieza con Guardianes Domesticados (Aumento de Melma, C8e).`); }
+    else if (SHAPES.indexOf(sh) >= 0) this.mats[id].shadows.aug[sh] = true; } }
+  // f/g: Guardianes / Soporte Vital delgados si se aportó carga / Bernal promovidos, con un Escudo extra del color a proa (3 ranuras sin busted en vez de 2)
+  const lean = (shape, ids) => { for (const id of new Set(ids || [])) { if (!ok(id)) continue; const bp = this.ship.bps.find(b => b.shape === shape); if (bp) bp.fat = false; if (!this.ship.shields.find(x => x.color === id)) { this.ship.shields.push({ color: id }); this.unbustSlot(id, 2); } } };
+  lean('wardens', cb.leanWardens); lean('life', cb.leanLife);
+  // h: combustible inicial según el Módulo 4 (4C4d): 220 / 130 / 80 tanques; el tablero de combustible los redondea hacia abajo al paso inferior
+  if (cb.isototal && TANKS[cb.isototal]) { let i = 0; for (let k = 0; k < FUEL_TRACK.length; k++) if (FUEL_TRACK[k] <= TANKS[cb.isototal]) i = k; this.ship.fuel = i; yield this.announce(null, `Combustible inicial (C8h): ${FUEL_TRACK[i]} (Módulo 4: ${TANKS[cb.isototal]} tanques).`); }
+  // i: salida Júpiter-Sol-Júpiter => los Cyborgs Despiertos (Comandante y Primer Oficial) empiezan con 1 de Estrés
+  if (cb.exit === 'jsj') for (const id of [this.commander, this.firstMate]) { this.addStress(id, 1); } 
+  // j: futuro de emancipación robot => la ficha de aprendizaje empieza «ojos rojos»
+  if (cb.robotEmancipation) this.learning = 'redeye';
+  // k: con Prometeus/Ada empieza Posthumano con un Goo domesticado al azar
+  if (ok(cb.promo) && !this.posthuman) { yield* this.becomePosthuman(cb.promo, 'carta promocional'); if (cb.promo === this.commander) this.commanderCyb = 'posthuman'; const piles = SHAPES.filter(x => this.goo[x].state === 'pile'); if (piles.length) { const sh = this.pick(piles); this.domesticateGoo(sh, cb.promo); yield this.announce(cb.promo, `${IDEO_NAME(cb.promo)} empieza con un Goo domesticado al azar: ${sh} (C8k).`); } }
+};
+// ---------- C9: Project Forward ----------
+P.applyForwardSetup = function* () {
+  // a: sin motor; dos Escudos a proa en los colores del Comandante y del Primer Oficial
+  this.ship.bps = this.ship.bps.filter(b => b.shape !== 'engine');
+  for (const id of [this.commander, this.firstMate]) if (!this.ship.shields.find(x => x.color === id)) { this.ship.shields.push({ color: id }); this.unbustSlot(id, 2); }
+  // b: se retiran del mercado y mazo todas las cartas de Motor (triángulo)
+  this.market.engine = [null, null, null]; this.decks.engine = [];
+  // c: sin combustible; las Finanzas empiezan en übermensch (C5a)
+  this.ship.fuel = 0; this.ship.funding = 'ubermensch';
+  // d: velocidad inicial 4 (el primer Dozyear sólo se mueve 2)
+  this.ship.speed = 4;
+  yield this.announce(null, 'Project Forward (C9): sin motor ni combustible; velocidad 4; Escudos del Comandante y del Primer Oficial a proa.');
+};
 // Huella del estado que puede cambiar con el paso de los Dozyears (sin el número de Dozyear, el registro ni el orden de mazos)
 P.stalemateKey = function (structural) {
   const sh = this.ship; const ids = Object.keys(this.mats);
@@ -466,6 +509,7 @@ P.play = function* () {
   while (!this.over) {
     this.dozyear++;
     yield this.announce(null, `— Dozyear ${this.dozyear} —`);
+    if (this.forward && this.dozyear === 1) { yield* this.forwardFirstDozyear(); continue; }
     for (const ph of ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7']) {
       this.phase = ph;
       yield* this.runPhase(ph);
@@ -484,6 +528,14 @@ P.play = function* () {
     }
   }
   yield* this.finalScore();
+};
+// C9e: primer Dozyear de Project Forward: se omiten todas las Fases; la nave se mueve 2 espacios y el Comandante y el Primer Oficial envejecen 1 paso
+P.forwardFirstDozyear = function* () {
+  yield this.announce(null, 'Primer Dozyear de Project Forward (C9e): la tripulación está incapacitada por el flujo láser; se omiten todas las Fases.');
+  this.phase = 'D5';
+  yield* this.moveStarship(2);
+  for (const id of [this.commanderCyb, this.cybAt(this.firstMate, 'M').id]) { const c = this.cyborgs[id]; if (c && c.loc === 'slot' && c.age < 8) c.age++; }
+  yield this.announce(null, 'Comandante y Primer Oficial envejecen 1 paso (C9e).');
 };
 P.runPhase = function* (ph) {
   const f = this['phase' + ph];
@@ -705,7 +757,6 @@ P.phaseD2 = function* () {
     const mar = this.marriedTo(t).find(m => m.ideos.indexOf(cmd) >= 0);
     const canProtest = !(mar && ['monogamy', 'arranged'].indexOf(this.commanderLaw()) >= 0);
     if (!canProtest) continue;
-    if (!this.awakeCyborg(t)) continue;
     const pr = yield this.askYesNo(t, 'protest', `${IDEO_NAME(t)}: ¿protestas contra la Regulación (motín)? Sufrirás 1 Estrés ganes o pierdas.`);
     if (pr) {
       this.addStress(t, 1);
@@ -740,7 +791,10 @@ P.enforceRegulation = function* (reg) {
     const o = yield this.ask(cmd, 'arranged', 'Matrimonio concertado:', opts.concat([{ v: null, label: 'Nada' }]));
     if (!o) return null;
     if (o.div != null) { const m = this.marriages.splice(o.div, 1)[0]; m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, 'Divorcio forzoso de ' + m.ideos.map(IDEO_NAME).join(' y ') + '.'); return { target: m.ideos.find(i => i !== cmd) || m.ideos[0], reg }; }
-    const [a, b] = o.wed; this.marriages.push({ ideos: [a, b], cyb: [this.workerOf(a).cyb.id, this.workerOf(b).cyb.id] });
+    const [a, b] = o.wed;
+    // F4c «Si Comprometido»: un Cyborg ya casado que se casa con otro se divorcia automáticamente (sólo la poligamia admite dos matrimonios)
+    for (const x of [a, b]) for (const m of this.marriedTo(x).slice()) if (m.ideos.indexOf(a) < 0 || m.ideos.indexOf(b) < 0) { this.marriages = this.marriages.filter(y => y !== m); m.ideos.forEach(i => this.ideos[i].ringAvailable = true); yield this.announce(null, `Divorcio automático de ${m.ideos.map(IDEO_NAME).join(' y ')} (F4c: ya casado).`); }
+    this.marriages.push({ ideos: [a, b], cyb: [this.workerOf(a).cyb.id, this.workerOf(b).cyb.id] });
     this.ideos[a].ringAvailable = false; yield this.announce(null, `Matrimonio concertado: ${IDEO_NAME(a)} y ${IDEO_NAME(b)}.`);
     return { target: b === cmd ? a : b, reg };
   }
@@ -752,7 +806,8 @@ P.enforceRegulation = function* (reg) {
     if (!uniq.length) { yield this.announce(cmd, 'No hay Trabajadores reasignables.'); return null; }
     const t = yield this.ask(cmd, 'regTarget', 'Reasignar el Trabajador de:', uniq.map(i => ({ v: i, label: IDEO_NAME(i) })));
     let opts = this.d1Options(t).filter(o => o.v.k !== 'market' && o.v.k !== 'library');
-    if (reg === 'pawn') opts = opts.filter(o => (o.v.k === 'wc' && this.findWorkcell(o.v.uid).card.nugget) || o.v.k === 'maint' || o.v.k === 'goo');
+    opts = opts.filter(o => o.v.k !== 'agenda');   // la Agenda es del Comandante: no es destino de una reasignación
+    if (reg === 'pawn') opts = opts.filter(o => (o.v.k === 'wc' && this.findWorkcell(o.v.uid).card.nugget) || (o.v.k === 'maint' && this.taskPossible(t, o.v.shape, o.v.color ? o.v.cell : o.v.cell)) || o.v.k === 'goo');   // F1d: Mantenimiento sólo si la Tarea es posible
     if (!opts.length) { yield this.announce(cmd, 'No hay destino válido para reasignar.'); return null; }
     const to = yield this.ask(cmd, 'regReassign', `Nuevo destino para el Trabajador de ${IDEO_NAME(t)}:`, opts);
     this.releaseCell(t);
@@ -1682,6 +1737,26 @@ P.cellName = function (a) { const bp = this.ship.bps.find(b => b.shape === a.sha
 P.bpOf = function (shape) { return this.ship.bps.find(b => b.shape === shape); };
 P.taskCost = function (task, fat) { const c = COST[task]; if (!c) return 0; if (c.any != null) return c.any; return fat ? (c.fat || 0) : (c.skinny || 0); };
 
+// F1d / D1: ¿es posible la Tarea de una Celda de Mantenimiento? Predicado puro (sin efectos) que refleja las condiciones de doTask.
+P.taskPossible = function (id, shape, task) {
+  const bp = shape === 'shield' ? null : this.bpOf(shape); if (shape !== 'shield' && !bp) return false;
+  const cost = this.taskCost(task, bp ? bp.fat : false); const st = this.ship.orbitStar;
+  switch (task) {
+    case 'ignition': return this.ship.fuel >= 1 && this.hasEngine() && this.canDischarge(cost);
+    case 'aerogel': return !!(this.ship.orbitD4 && st != null && this.hasGasGiant(st) && this.domesticatedGooCount() > 0);
+    case 'mhd': return !(bp && bp.fat && !this.ship.ignitedNow);
+    case 'foam': return this.allAugCount(shape) >= 3;
+    case 'dropstone': return !!(this.ship.orbitD4 && st != null && this.hasGoldilocks(st) && this.ship.ignitedNow && this.ship.fuel >= 1);
+    case 'decant': return this.workerOf(id).kind === 'avatar' && this.ideoCyborgs(id).some(c => c.loc === 'jar') && !!this.bpOf('jars') && this.mats[id].slots.some(x => !x.busted && !x.cyb) && (cost <= 0 || this.canDischarge(cost));
+    case 'jarspod': return this.ship.fuel >= 2;
+    case 'wisp': case 'dustbug': return cost <= 0 || this.canDischarge(cost);
+    case 'outbreak': return this.ship.bps.some(b => !b.goo && this.goo[b.shape].state !== 'domesticated');
+    case 'prospect': return this.ship.bow.length > 0 && (cost <= 0 || this.canDischarge(cost));
+    case 'em': return this.canDischarge(4);
+    case 'jettison': return true;
+  }
+  return true;
+};
 P.doTask = function* (id, a) {
   if (a.k === 'stadium') { const s = this.stressOf(id); if (s > 1) this.addStress(id, -(s - 1)); yield this.announce(id, `Game Stadium: ${NM(id)} queda con 1 Estrés como máximo.`); return; }
   const task = a.cell; const bp = a.shape === 'shield' ? null : this.bpOf(a.shape);
@@ -1929,8 +2004,8 @@ P.helmDecisions = function* () {
     if (!this.ship.bps.length) break;
   }
 };
-P.moveStarship = function* () {
-  const sh = this.ship; let speed = sh.speed;
+P.moveStarship = function* (fixedSteps) {
+  const sh = this.ship; let speed = fixedSteps != null ? fixedSteps : sh.speed;   // C9e: el primer Dozyear de Project Forward mueve sólo 2 espacios
   if (speed === 0) { yield* this.arriveAt(sh.pos); return; }
   // d) ballistic move, siguiendo el camino; en intersecciones decide el Comandante (no volver atrás)
   const passed = [];
@@ -2406,7 +2481,7 @@ function setupScreen() {
 
 // ---------- Partida ----------
 function startGame(opts, replay) {
-  opts0 = opts; answers = []; G = new IS.Game({ seed: opts.seed, players: opts.players, ai: opts.ai }); G.maxDozyears = 200; L = new IS.Learner({ eps: 0.02 });
+  opts0 = opts; answers = []; G = new IS.Game({ seed: opts.seed, players: opts.players, ai: opts.ai, combined: opts.combined, forward: opts.forward }); G.maxDozyears = 200; L = new IS.Learner({ eps: 0.02 });
   IT = G.play(); buildShell(); L.traj = [];
   let r = IT.next(); let idx = 0;
   // Reproducción de una partida guardada (por índices de opción)

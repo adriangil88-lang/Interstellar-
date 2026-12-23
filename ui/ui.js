@@ -59,7 +59,7 @@ function setupScreen() {
 
 // ---------- Partida ----------
 function startGame(opts, replay) {
-  opts0 = opts; answers = []; G = new IS.Game({ seed: opts.seed, players: opts.players, ai: opts.ai }); G.maxDozyears = 200; L = new IS.Learner({ eps: 0.02 });
+  opts0 = opts; answers = []; G = new IS.Game({ seed: opts.seed, players: opts.players, ai: opts.ai, combined: opts.combined, forward: opts.forward }); G.maxDozyears = 200; L = new IS.Learner({ eps: 0.02 });
   IT = G.play(); buildShell(); L.traj = [];
   let r = IT.next(); let idx = 0;
   // Reproducción de una partida guardada (por índices de opción)
