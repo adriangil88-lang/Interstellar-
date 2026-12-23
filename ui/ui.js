@@ -8,7 +8,7 @@ const el = (t, c, h) => { const e = document.createElement(t); if (c) e.classNam
 const COL = { individuality: '#8a8a8a', freedom: '#c2185b', honor: '#e8e8e8', unity: '#f5c400', authority: '#b48ad0', equality: '#8fd4b8' };
 const NM = id => IS.IDEOS.find(i => i.id === id).name;
 const SHN = { engine: 'Motor', batteries: 'Baterías', jars: 'Jars', life: 'Soporte vital', wardens: 'Wardens' };
-let endDone = false; let G = null, IT = null, REQ = null, L = null, tab = 'map', answers = [], opts0 = null, lastSeat = null, handoffOK = true, mapSel = null;
+let endDone = false, viewer = null; let G = null, IT = null, REQ = null, L = null, tab = 'map', answers = [], opts0 = null, lastSeat = null, handoffOK = true, mapSel = null;
 const img = (k, cls) => { const s = A[k]; return s ? `<img class="${cls || ''}" src="${s}" draggable="false">` : ''; };
 const cardKey = c => c.id && c.id.startsWith('ISED') ? 'earth:' + c.id : 'card:' + c.id;
 function cybImg(c) {
@@ -59,7 +59,7 @@ function setupScreen() {
 
 // ---------- Partida ----------
 function startGame(opts, replay) {
-  opts0 = opts; answers = []; endDone = false; G = new IS.Game({ seed: opts.seed, players: opts.players, ai: opts.ai, combined: opts.combined, forward: opts.forward }); G.maxDozyears = 200; L = new IS.Learner({ eps: 0.02 });
+  opts0 = opts; answers = []; endDone = false; viewer = null; lastSeat = null; G = new IS.Game({ seed: opts.seed, players: opts.players, ai: opts.ai, combined: opts.combined, forward: opts.forward }); G.maxDozyears = 200; L = new IS.Learner({ eps: 0.02 });
   IT = G.play(); buildShell(); L.traj = [];
   let r = IT.next(); let idx = 0;
   // Reproducción de una partida guardada (por índices de opción)
@@ -219,7 +219,7 @@ function renderMats(v) {
   h += `<span>Nuggets: ${m.shadows.nuggets.length}</span></div>`;
   const cs = G.ideoCyborgs(matSel).map(c => `<div class="cy">${cybImg(c)}<small>${c.name}<br>${c.loc === 'jar' ? 'en las Jars' : c.loc === 'dead' ? 'muerto' : c.loc === 'landed' ? 'aterrizado' : c.loc === 'slot' ? 'despierto' : c.loc}</small></div>`).join('');
   h += `<div class="cyrow">${cs}</div>`;
-  const ed = G.earthData[matSel]; if (ed) h += `<p>Earth Data: ${ed.faceup ? ed.t : 'boca abajo' + (G.humanIdeos().indexOf(matSel) >= 0 ? ' (' + ed.t + ')' : '')}</p>`;
+  const ed = G.earthData[matSel]; if (ed) h += `<p>Earth Data: ${ed.faceup ? ed.t : 'boca abajo' + (G.humanIdeos().indexOf(matSel) >= 0 && (G.players.filter(p => !p.ai).length <= 1 || G.mats[matSel].controlledBy === viewer) ? ' (' + ed.t + ')' : '')}</p>`;
   h += '</div>'; v.innerHTML = h; v.querySelectorAll('.ideo button').forEach(b => b.onclick = () => { matSel = b.dataset.i; render(); }); bindZoom(v);
 }
 function asgText(a) { return ({ market: 'Mercado', library: 'Bibliotecario', researched: 'Investigó', wc: 'Workcell', goo: 'Pelea de Goo ' + (a.shape || ''), maint: 'Mant. ' + (a.shape || '') + ' ' + (a.cell || ''), preg: 'Embarazo', stadium: 'Stadium' })[a.k] || a.k; }
@@ -250,8 +250,8 @@ function renderSheet() {
   const seat = q.t === 'announce' ? (q.who != null ? G.mats[q.who].controlledBy : G.commanderSeat()) : seatOf(q);
   // paso de mesa entre humanos
   const nh = G.players.filter(p => !p.ai).length;
-  if (nh > 1 && lastSeat !== seat && !isAI(seat)) { sh.classList.remove('hide'); sh.innerHTML = `<div class="hand"><h2>Turno del jugador ${seat + 1}</h2><p>Pasa el dispositivo.</p><button class="big" id="hok">Listo</button></div>`; $('#hok').onclick = () => { lastSeat = seat; renderSheet(); }; return; }
-  lastSeat = seat; sh.classList.remove('hide');
+  if (nh > 1 && lastSeat !== seat && !isAI(seat)) { viewer = null; sh.classList.remove('hide'); sh.innerHTML = `<div class="hand"><h2>Turno del jugador ${seat + 1}</h2><p>Pasa el dispositivo.</p><button class="big" id="hok">Listo</button></div>`; $('#hok').onclick = () => { lastSeat = seat; renderSheet(); }; return; }
+  lastSeat = seat; viewer = seat; sh.classList.remove('hide');
   if (q.t === 'announce') { sh.innerHTML = `<div class="ann"><p>${q.text}</p><button class="big" id="ok">OK</button></div>`; $('#ok').onclick = () => { REQ = null; pump(IT.next()); }; return; }
   const hasNode = q.options.some(o => o.node != null);
   const who = q.who ? NM(q.who) : 'Comandante';
