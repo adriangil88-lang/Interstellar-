@@ -24,7 +24,7 @@ P.foolhardy = function* (card, chief) {
   const outs = this.unflippedOutsideCosmos();
   for (const n of this.allNuggets()) if (!n.flipped) { n.flipped = true; }
   this.foolSuccess = (this.foolSuccess || 0) + 1;
-  this.awardMedallion('madScientist', chief);
+  yield* this.awardMed('madScientist', chief);
   const fl = this.allNuggets().filter(n => n.flipped);
   const nx = fl.filter(n => n.val === 'X').length, no = fl.filter(n => n.val === 'O').length;
   yield this.announce(null, `¡Experimento temerario con éxito! Todos los Nuggets fuera del Cosmos se voltean: ${nx}×X, ${no}×O. ${NM(chief)} recibe el Medallón Científico Loco.`);

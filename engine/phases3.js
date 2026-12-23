@@ -185,7 +185,7 @@ P.moveDustbug = function* (id) {
   const dest = yield this.ask(id, 'dustbug', 'Coloca un Dustbug (a ≤4 espacios):', near.map(n => ({ v: n, label: (this.starName(n) || 'LIC') + ' (' + n + ')', node: n })));
   const bug = this.dustbugs.find(b => b.pos == null) || this.dustbugs[0]; bug.pos = dest;
   // Panspermia: primer Dustbug en una Goldilocks deshabitada
-  if (this.nodeType(dest) === 'star' && this.hasGoldilocks(dest) && !this.medallions.panspermia) { this.awardMedallion('panspermia', id); yield this.announce(id, `${NM(id)} recibe el Medallón Panspermia.`); }
+  if (this.nodeType(dest) === 'star' && this.hasGoldilocks(dest) && !this.medallions.panspermia) { yield* this.awardMed('panspermia', id); yield this.announce(id, `${NM(id)} recibe el Medallón Panspermia.`); }
   yield this.announce(null, 'Dustbug colocado en ' + (this.starName(dest) || 'una LIC') + '.');
 };
 P.isInhabited = function (n) { return (this.adamEve || []).some(p => p.star === n); };
@@ -232,7 +232,7 @@ P.wispExplore = function* (w, starNode, atSunlens, sunlensNode) {
       yield this.announce(w.ideo, pick === 'wispExplorer' ? `${NM(w.ideo)} recibe el Medallón Explorador (Wisp).` : `${NM(w.ideo)} recibe el Medallón Detective (y puede mirar un Nugget).`);
     }
   }
-  if (atSunlens && this.map.sunlensGalaxy && this.map.sunlensGalaxy.indexOf(sunlensNode) >= 0 && !(this.snapshotDone || (this.snapshotDone = {}))[sunlensNode]) { this.snapshotDone[sunlensNode] = true; this.awardMedallion('galacticExplorer', w.ideo); }
+  if (atSunlens && this.map.sunlensGalaxy && this.map.sunlensGalaxy.indexOf(sunlensNode) >= 0 && !(this.snapshotDone || (this.snapshotDone = {}))[sunlensNode]) { this.snapshotDone[sunlensNode] = true; yield* this.awardMed('galacticExplorer', w.ideo); }
 };
 // ¿Existe algún planeta en la ranura? Ricciolo d'oro: su ficha de aire no es «ninguno» (I5); Troglodita: el icono de la ficha de agua coincide con la ProtoEstrella del mapa (I6a)
 const NEED_ICON = { icy: 'gas', carbon: 'brown', phoenix: 'white' };
@@ -312,7 +312,7 @@ P.moveRadios = function* () {
     const step = Math.min(12, path.length - 1); r.pos = path[step];
     if (r.pos === sol) {
       this.radios = this.radios.filter(x => x !== r); this.ideos[id].radioDome = { where: 'removed' };   // D5a: «Rimuovi la tua cupola dal gioco»
-      this.awardMedallion('paleBlueDot', id);
+      yield* this.awardMed('paleBlueDot', id);
       const ed = this.earthData[id]; if (ed && !ed.faceup && !ed.lost) ed.faceup = true;
       yield this.announce(id, `¡La señal de ${NM(id)} llega a la Tierra! Medallón Pálido Punto Azul y su Earth Data «${ed ? ed.t : ''}» se revela.`);
     }
@@ -457,8 +457,8 @@ P.neutrons = function* () {
 };
 P.rock = function* () { const aw = this.liveCybs().filter(c => c.loc === 'slot'); if (!aw.length) return; const c = aw[Math.floor(this.rand() * aw.length)]; yield* this.killCyborg(c, 'meteorito'); };
 P.killAllAwake = function* () { for (const c of this.liveCybs().filter(c => c.loc === 'slot')) yield* this.killCyborg(c, 'plasma'); };
-P.killAllAsleep = function* () { for (const c of Object.values(this.cyborgs)) if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); } yield this.announce(null, 'Los durmientes en las Jars mueren.'); };
-P.killAllOld = function* () { for (const c of this.liveCybs().filter(c => c.age >= 5 && (c.loc === 'slot' || c.loc === 'jar'))) { if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); } else yield* this.killCyborg(c, 'plasma (mayor)'); } };
+P.killAllAsleep = function* () { for (const c of Object.values(this.cyborgs)) if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); yield* this.checkFounder(c.ideo); } yield this.announce(null, 'Los durmientes en las Jars mueren.'); };
+P.killAllOld = function* () { for (const c of this.liveCybs().filter(c => c.age >= 5 && (c.loc === 'slot' || c.loc === 'jar'))) { if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); yield* this.checkFounder(c.ideo); } else yield* this.killCyborg(c, 'plasma (mayor)'); } };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = IS;
 })(typeof self !== 'undefined' ? self : this);

@@ -222,7 +222,7 @@ P.gooRoll = function* (job) {
     if (red) {
       const chief = win.length === 1 ? win[0].id : yield this.ask(this.helmIdeo(), 'chief', 'Elige el Ingeniero Jefe de la pelea de Goo.', win.map(r => ({ v: r.id, label: NM(r.id) })));
       this.killGoo(shape);
-      this.awardMedallion('champion', chief);
+      yield* this.awardMed('champion', chief);
       yield this.announce(chief, `Goo (${shape}) eliminado. ${NM(chief)} recibe el Medallón Campeón.`);
     } else {
       const chief = win.length === 1 ? win[0].id : yield this.ask(this.helmIdeo(), 'chief', 'Elige quién se queda el Goo domesticado.', win.map(r => ({ v: r.id, label: NM(r.id) })));

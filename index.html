@@ -311,12 +311,17 @@ P.killCyborg = function* (c, why) {
   // Matrimonios: viudedad (F4d)
   this.widow(c);
   // Medallón Founder (B12): el último en tener ambos Cyborgs en la Soylent Green Pile
-  const other = this.ideoCyborgs(c.ideo).find(x => x !== c);
-  if (other && other.loc === 'dead' && !this.medallionBlocked) { this.giveMedallion('founder', c.ideo); yield this.announce(null, 'Medallón Fundador para ' + this.ideos[c.ideo].name + ' (ambos Cyborgs en la Soylent Green Pile).'); }
+  yield* this.checkFounder(c.ideo);
   if (wasCmdr) { this.commanderCyb = null; this.needElection = 'commanderDied'; }
   return prevAssign;
 };
 // F4ci: al disolverse un matrimonio (muerte o divorcio) el anillo colocado vuelve a su trapecio (solo ESE anillo: con poligamia otros matrimonios usan otros anillos)
+// B12a: «Fundador» al ÚLTIMO que tiene a todos sus Cyborgs (los dos originales y los nacidos; no cuenta el Posthumano) en la Soylent Green Pile; se comprueba cada vez que un Cyborg entra en la pila, muera como muera.
+P.checkFounder = function* (ideo) {
+  if (this.medallionBlocked) return;
+  const cs = this.ideoCyborgs(ideo).filter(x => !x.posthuman && x.id !== 'posthuman');
+  if (cs.length && cs.every(x => x.loc === 'dead')) { const ok = yield* this.awardMed('founder', ideo); if (ok) yield this.announce(null, 'Medallón Fundador para ' + this.ideos[ideo].name + ' (todos sus Cyborgs en la Soylent Green Pile).'); }
+};
 P.endMarriage = function (m) {
   if (!this.marriages) this.marriages = [];
   this.marriages = this.marriages.filter(x => x !== m);
@@ -335,6 +340,15 @@ P.awardMedallion = function (kind, ideo) {
   const dup = Object.keys(this.medallions).find(k => k !== kind && this.medallions[k] === ideo && this.medClass(k) === cls);
   if (dup) { return false; }
   this.medallions[kind] = ideo; return true;
+};
+// B12/I2: una Ideología admite un solo Medallón por clase; si gana un segundo de la misma clase, el jugador ELIGE cuál conserva (el otro vuelve a la reserva). Devuelve true si el nuevo queda en su plancha.
+P.awardMed = function* (kind, ideo) {
+  if (this.medallions[kind] === ideo) return true;
+  const cls = this.medClass(kind); const dup = Object.keys(this.medallions).find(k => k !== kind && this.medallions[k] === ideo && this.medClass(k) === cls);
+  if (!dup) { this.medallions[kind] = ideo; return true; }
+  const r = yield this.ask(ideo, 'medalKeep', `Tu Sombra solo admite un Medallón de esta clase: ¿cuál conservas?`, [{ v: 'new', label: `Quedarme con «${kind}» (descarto «${dup}»)` }, { v: 'old', label: `Conservar «${dup}» (descarto «${kind}»)` }]);
+  if (r === 'old') return false;
+  delete this.medallions[dup]; this.medallions[kind] = ideo; return true;
 };
 P.canAwardMedallion = function (kind, ideo) { const cls = this.medClass(kind); return this.medallions[kind] === ideo || !Object.keys(this.medallions).some(k => k !== kind && this.medallions[k] === ideo && this.medClass(k) === cls); };
 P.giveMedallion = function (kind, ideo) { return this.awardMedallion(kind, ideo); };
@@ -905,8 +919,8 @@ P.loseShield = function* (sh, eroded) {
   // el Escudo se coloca en la ranura derecha de su playmat (Busted)
   yield* this.bustSlot(sh.color, 2, { rescue: true, shield: true });
   if (eroded) {
-    if (!this.medallions.guardian) { this.awardMedallion('guardian', sh.color); yield this.announce(sh.color, `${NM(sh.color)} recibe el Medallón Guardián (primer Escudo erosionado).`); }
-    this.awardMedallion('watchdog', sh.color);
+    if (!this.medallions.guardian) { yield* this.awardMed('guardian', sh.color); yield this.announce(sh.color, `${NM(sh.color)} recibe el Medallón Guardián (primer Escudo erosionado).`); }
+    yield* this.awardMed('watchdog', sh.color);
   }
   this.noteDryMass();
 };
@@ -959,7 +973,7 @@ P.loseBlueprint = function* (shape, cause) {
   // d) efectos específicos
   if (shape === 'jars') {
     for (const id of IDEO_IDS) yield* this.bustSlot(id, 0, { rescue: cause === 'jettison' });
-    for (const c of Object.values(this.cyborgs)) if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); }
+    for (const c of Object.values(this.cyborgs)) if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); yield* this.checkFounder(c.ideo); }
     for (const id of IDEO_IDS) { if (this.ideos[id].radioDome.where === 'jar') this.ideos[id].radioDome = { where: 'lost' }; const ed = this.earthData[id]; if (ed && !ed.faceup) { ed.lost = true; } }
     yield this.announce(null, 'Jars perdido: los embriones, cúpulas y Earth Data boca abajo se pierden; las ranuras izquierdas quedan destruidas.');
   }
@@ -1279,7 +1293,7 @@ P.gooRoll = function* (job) {
     if (red) {
       const chief = win.length === 1 ? win[0].id : yield this.ask(this.helmIdeo(), 'chief', 'Elige el Ingeniero Jefe de la pelea de Goo.', win.map(r => ({ v: r.id, label: NM(r.id) })));
       this.killGoo(shape);
-      this.awardMedallion('champion', chief);
+      yield* this.awardMed('champion', chief);
       yield this.announce(chief, `Goo (${shape}) eliminado. ${NM(chief)} recibe el Medallón Campeón.`);
     } else {
       const chief = win.length === 1 ? win[0].id : yield this.ask(this.helmIdeo(), 'chief', 'Elige quién se queda el Goo domesticado.', win.map(r => ({ v: r.id, label: NM(r.id) })));
@@ -1523,7 +1537,7 @@ P.foolhardy = function* (card, chief) {
   const outs = this.unflippedOutsideCosmos();
   for (const n of this.allNuggets()) if (!n.flipped) { n.flipped = true; }
   this.foolSuccess = (this.foolSuccess || 0) + 1;
-  this.awardMedallion('madScientist', chief);
+  yield* this.awardMed('madScientist', chief);
   const fl = this.allNuggets().filter(n => n.flipped);
   const nx = fl.filter(n => n.val === 'X').length, no = fl.filter(n => n.val === 'O').length;
   yield this.announce(null, `¡Experimento temerario con éxito! Todos los Nuggets fuera del Cosmos se voltean: ${nx}×X, ${no}×O. ${NM(chief)} recibe el Medallón Científico Loco.`);
@@ -1949,7 +1963,7 @@ P.moveDustbug = function* (id) {
   const dest = yield this.ask(id, 'dustbug', 'Coloca un Dustbug (a ≤4 espacios):', near.map(n => ({ v: n, label: (this.starName(n) || 'LIC') + ' (' + n + ')', node: n })));
   const bug = this.dustbugs.find(b => b.pos == null) || this.dustbugs[0]; bug.pos = dest;
   // Panspermia: primer Dustbug en una Goldilocks deshabitada
-  if (this.nodeType(dest) === 'star' && this.hasGoldilocks(dest) && !this.medallions.panspermia) { this.awardMedallion('panspermia', id); yield this.announce(id, `${NM(id)} recibe el Medallón Panspermia.`); }
+  if (this.nodeType(dest) === 'star' && this.hasGoldilocks(dest) && !this.medallions.panspermia) { yield* this.awardMed('panspermia', id); yield this.announce(id, `${NM(id)} recibe el Medallón Panspermia.`); }
   yield this.announce(null, 'Dustbug colocado en ' + (this.starName(dest) || 'una LIC') + '.');
 };
 P.isInhabited = function (n) { return (this.adamEve || []).some(p => p.star === n); };
@@ -1996,7 +2010,7 @@ P.wispExplore = function* (w, starNode, atSunlens, sunlensNode) {
       yield this.announce(w.ideo, pick === 'wispExplorer' ? `${NM(w.ideo)} recibe el Medallón Explorador (Wisp).` : `${NM(w.ideo)} recibe el Medallón Detective (y puede mirar un Nugget).`);
     }
   }
-  if (atSunlens && this.map.sunlensGalaxy && this.map.sunlensGalaxy.indexOf(sunlensNode) >= 0 && !(this.snapshotDone || (this.snapshotDone = {}))[sunlensNode]) { this.snapshotDone[sunlensNode] = true; this.awardMedallion('galacticExplorer', w.ideo); }
+  if (atSunlens && this.map.sunlensGalaxy && this.map.sunlensGalaxy.indexOf(sunlensNode) >= 0 && !(this.snapshotDone || (this.snapshotDone = {}))[sunlensNode]) { this.snapshotDone[sunlensNode] = true; yield* this.awardMed('galacticExplorer', w.ideo); }
 };
 // ¿Existe algún planeta en la ranura? Ricciolo d'oro: su ficha de aire no es «ninguno» (I5); Troglodita: el icono de la ficha de agua coincide con la ProtoEstrella del mapa (I6a)
 const NEED_ICON = { icy: 'gas', carbon: 'brown', phoenix: 'white' };
@@ -2076,7 +2090,7 @@ P.moveRadios = function* () {
     const step = Math.min(12, path.length - 1); r.pos = path[step];
     if (r.pos === sol) {
       this.radios = this.radios.filter(x => x !== r); this.ideos[id].radioDome = { where: 'removed' };   // D5a: «Rimuovi la tua cupola dal gioco»
-      this.awardMedallion('paleBlueDot', id);
+      yield* this.awardMed('paleBlueDot', id);
       const ed = this.earthData[id]; if (ed && !ed.faceup && !ed.lost) ed.faceup = true;
       yield this.announce(id, `¡La señal de ${NM(id)} llega a la Tierra! Medallón Pálido Punto Azul y su Earth Data «${ed ? ed.t : ''}» se revela.`);
     }
@@ -2221,8 +2235,8 @@ P.neutrons = function* () {
 };
 P.rock = function* () { const aw = this.liveCybs().filter(c => c.loc === 'slot'); if (!aw.length) return; const c = aw[Math.floor(this.rand() * aw.length)]; yield* this.killCyborg(c, 'meteorito'); };
 P.killAllAwake = function* () { for (const c of this.liveCybs().filter(c => c.loc === 'slot')) yield* this.killCyborg(c, 'plasma'); };
-P.killAllAsleep = function* () { for (const c of Object.values(this.cyborgs)) if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); } yield this.announce(null, 'Los durmientes en las Jars mueren.'); };
-P.killAllOld = function* () { for (const c of this.liveCybs().filter(c => c.age >= 5 && (c.loc === 'slot' || c.loc === 'jar'))) { if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); } else yield* this.killCyborg(c, 'plasma (mayor)'); } };
+P.killAllAsleep = function* () { for (const c of Object.values(this.cyborgs)) if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); yield* this.checkFounder(c.ideo); } yield this.announce(null, 'Los durmientes en las Jars mueren.'); };
+P.killAllOld = function* () { for (const c of this.liveCybs().filter(c => c.age >= 5 && (c.loc === 'slot' || c.loc === 'jar'))) { if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); yield* this.checkFounder(c.ideo); } else yield* this.killCyborg(c, 'plasma (mayor)'); } };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = IS;
 })(typeof self !== 'undefined' ? self : this);
@@ -2288,18 +2302,29 @@ P.launchParty = function* (party, star, wd) {
     const col = rw.row ? this.plasmaColumn(rw.row, eff) : ({ 1: 'C3', 2: 'C4' }[Math.min(eff, 6)] || null);
     yield this.announce(null, `Tirada de ${rw.why}: dado ${d}${mod ? ' +' + mod : ''} → ${col || 'a salvo'}.`);
     const dead = new Set(this.landingDeaths(col, live));
-    for (const c of live) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); yield this.announce(null, `${c.name} muere en el aterrizaje.`); }
+    for (const c of live) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); yield this.announce(null, `${c.name} muere en el aterrizaje.`); yield* this.checkFounder(c.ideo); }
   }
   const surv = party.filter(c => c.loc === 'party');
   if (!surv.length) { yield this.announce(null, 'Nadie sobrevive al aterrizaje.'); return; }
   for (const c of surv) { c.loc = 'landed'; c.star = star; c.world = wd; }
   this.adamEve = this.adamEve || []; this.adamEve.push({ star, slot: wd.slot, wi: wd.wi, cyb: surv.map(c => c.id) });
   this.seedships = this.seedships || [];
-  for (const c of surv) { this.seedships.push({ ideo: c.ideo, cyb: c.id }); this.medallions['seedship_' + c.id] = c.ideo; }
+  const gotMed = yield* this.awardSeedMedals(surv);
   yield this.announce(null, `¡${surv.map(c => c.name).join(' y ')} aterrizan en ${this.explored[star].slots[wd.slot].worlds[wd.wi][1]}! Reciben Medallón Seedship.`);
   const info = this.worldInfo(star, wd.slot, wd.wi, surv.some(c => c.posthuman || c.hermaphrodite));
   yield this.announce(null, `Estado del mundo: ${info.reason}.`);
   // Plasma extra si el sistema tiene llamarada/escombros (I4e)
+};
+// B12f/I4g: solo hay 4 Medallones de Inseminación (Adán/Eva); a cada superviviente del aterrizaje le toca uno; si no alcanzan para todos decide el Ingeniero Jefe (aquí: el Comandante). Se conservan aunque mueran después de vejez.
+P.awardSeedMedals = function* (surv) {
+  this.seedships = this.seedships || []; let left = surv.slice(); const got = [];
+  while (left.length && this.seedships.length < 4) {
+    let c = left[0];
+    if (left.length > 4 - this.seedships.length) c = yield this.ask(this.helmIdeo(), 'seedMedal', 'No hay Medallones de Inseminación para todos: elige quién recibe uno.', left.map(x => ({ v: x.id, label: x.name })));
+    if (typeof c === 'string') c = left.find(x => x.id === c) || left[0];
+    left = left.filter(x => x !== c); this.seedships.push({ ideo: c.ideo, cyb: c.id }); this.medallions['seedship_' + c.id] = c.ideo; got.push(c);
+  }
+  return got;
 };
 // H6d/e + tabla: muertes del personal de aterrizaje para una columna del Plasma (solo se aplican a la squadra). Devuelve los Cyborgs que mueren.
 P.landingDeaths = function (col, live) {
@@ -2329,9 +2354,9 @@ P.jarsPod = function* (id) {
   const d = this.d6(); const col = { 1: 'C3', 2: 'C4' }[Math.min(d + mod, 6)] || null;
   yield this.announce(null, `Pod de Jars — riesgo relativista: ${d} → ${col || 'a salvo'}.`);
   const dead = new Set(this.landingDeaths(col, party));
-  for (const c of party) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); }
+  for (const c of party) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); yield* this.checkFounder(c.ideo); }
   const surv = party.filter(c => c.loc === 'party'); for (const c of surv) { c.loc = 'landed'; c.star = star; c.world = wd; }
-  if (surv.length) { this.adamEve.push({ star, slot: wd.slot, wi: wd.wi, cyb: surv.map(c => c.id) }); for (const c of surv) { this.seedships = this.seedships || []; this.seedships.push({ ideo: c.ideo, cyb: c.id }); this.medallions['seedship_' + c.id] = c.ideo; } }
+  if (surv.length) { this.adamEve.push({ star, slot: wd.slot, wi: wd.wi, cyb: surv.map(c => c.id) }); yield* this.awardSeedMedals(surv); }
   yield this.announce(null, `Pod de Jars: sobreviven ${surv.length} Cyborgs y aterrizan.`);
 };
 // Envejecimiento de los grupos de aterrizaje que no tienen condiciones (I4f)
@@ -2342,7 +2367,7 @@ P.landingAging = function* () {
     if (info.habitable) continue;
     for (const c of cs) {
       if (c.posthuman) continue;   // el Posthumano es inmortal
-      if (c.age >= 5) { const f = this.surviveFacesAt(c, Math.min(8, c.age)); const d = this.d6(); if (f.indexOf(d) < 0) { c.loc = 'dead'; this.soylent.push(c.id); yield this.announce(null, `${c.name} muere de viejo en el planeta sin condiciones.`); continue; } }
+      if (c.age >= 5) { const f = this.surviveFacesAt(c, Math.min(8, c.age)); const d = this.d6(); if (f.indexOf(d) < 0) { c.loc = 'dead'; this.soylent.push(c.id); yield this.announce(null, `${c.name} muere de viejo en el planeta sin condiciones.`); yield* this.checkFounder(c.ideo); continue; } }
       if (c.age < 8) c.age++;
     }
   }
@@ -2398,7 +2423,7 @@ P.matScore = function (id, reality) {
   tok += Object.keys(m.shadows.aug).filter(k => m.shadows.aug[k]).length; tok += Object.keys(m.shadows.goo).filter(k => m.shadows.goo[k]).length;
   tok += m.shadows.nuggets.length; tok += m.shadows.star ? 1 : 0;
   tok += Object.keys(this.medallions).filter(k => this.medallions[k] === id && !k.startsWith('seedship_')).length;
-  tok += (this.seedships || []).filter(s => s.ideo === id && this.cybAlive(this.cyborgs[s.cyb])).length;   // medallones seedship
+  tok += (this.seedships || []).filter(s => s.ideo === id).length;   // medallones seedship
   det.tokens = tok * 4; vp += det.tokens;
   return { vp, det };
 };

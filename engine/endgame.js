@@ -59,18 +59,29 @@ P.launchParty = function* (party, star, wd) {
     const col = rw.row ? this.plasmaColumn(rw.row, eff) : ({ 1: 'C3', 2: 'C4' }[Math.min(eff, 6)] || null);
     yield this.announce(null, `Tirada de ${rw.why}: dado ${d}${mod ? ' +' + mod : ''} → ${col || 'a salvo'}.`);
     const dead = new Set(this.landingDeaths(col, live));
-    for (const c of live) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); yield this.announce(null, `${c.name} muere en el aterrizaje.`); }
+    for (const c of live) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); yield this.announce(null, `${c.name} muere en el aterrizaje.`); yield* this.checkFounder(c.ideo); }
   }
   const surv = party.filter(c => c.loc === 'party');
   if (!surv.length) { yield this.announce(null, 'Nadie sobrevive al aterrizaje.'); return; }
   for (const c of surv) { c.loc = 'landed'; c.star = star; c.world = wd; }
   this.adamEve = this.adamEve || []; this.adamEve.push({ star, slot: wd.slot, wi: wd.wi, cyb: surv.map(c => c.id) });
   this.seedships = this.seedships || [];
-  for (const c of surv) { this.seedships.push({ ideo: c.ideo, cyb: c.id }); this.medallions['seedship_' + c.id] = c.ideo; }
+  const gotMed = yield* this.awardSeedMedals(surv);
   yield this.announce(null, `¡${surv.map(c => c.name).join(' y ')} aterrizan en ${this.explored[star].slots[wd.slot].worlds[wd.wi][1]}! Reciben Medallón Seedship.`);
   const info = this.worldInfo(star, wd.slot, wd.wi, surv.some(c => c.posthuman || c.hermaphrodite));
   yield this.announce(null, `Estado del mundo: ${info.reason}.`);
   // Plasma extra si el sistema tiene llamarada/escombros (I4e)
+};
+// B12f/I4g: solo hay 4 Medallones de Inseminación (Adán/Eva); a cada superviviente del aterrizaje le toca uno; si no alcanzan para todos decide el Ingeniero Jefe (aquí: el Comandante). Se conservan aunque mueran después de vejez.
+P.awardSeedMedals = function* (surv) {
+  this.seedships = this.seedships || []; let left = surv.slice(); const got = [];
+  while (left.length && this.seedships.length < 4) {
+    let c = left[0];
+    if (left.length > 4 - this.seedships.length) c = yield this.ask(this.helmIdeo(), 'seedMedal', 'No hay Medallones de Inseminación para todos: elige quién recibe uno.', left.map(x => ({ v: x.id, label: x.name })));
+    if (typeof c === 'string') c = left.find(x => x.id === c) || left[0];
+    left = left.filter(x => x !== c); this.seedships.push({ ideo: c.ideo, cyb: c.id }); this.medallions['seedship_' + c.id] = c.ideo; got.push(c);
+  }
+  return got;
 };
 // H6d/e + tabla: muertes del personal de aterrizaje para una columna del Plasma (solo se aplican a la squadra). Devuelve los Cyborgs que mueren.
 P.landingDeaths = function (col, live) {
@@ -100,9 +111,9 @@ P.jarsPod = function* (id) {
   const d = this.d6(); const col = { 1: 'C3', 2: 'C4' }[Math.min(d + mod, 6)] || null;
   yield this.announce(null, `Pod de Jars — riesgo relativista: ${d} → ${col || 'a salvo'}.`);
   const dead = new Set(this.landingDeaths(col, party));
-  for (const c of party) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); }
+  for (const c of party) if (dead.has(c)) { c.loc = 'dead'; this.soylent.push(c.id); this.widow(c); yield* this.checkFounder(c.ideo); }
   const surv = party.filter(c => c.loc === 'party'); for (const c of surv) { c.loc = 'landed'; c.star = star; c.world = wd; }
-  if (surv.length) { this.adamEve.push({ star, slot: wd.slot, wi: wd.wi, cyb: surv.map(c => c.id) }); for (const c of surv) { this.seedships = this.seedships || []; this.seedships.push({ ideo: c.ideo, cyb: c.id }); this.medallions['seedship_' + c.id] = c.ideo; } }
+  if (surv.length) { this.adamEve.push({ star, slot: wd.slot, wi: wd.wi, cyb: surv.map(c => c.id) }); yield* this.awardSeedMedals(surv); }
   yield this.announce(null, `Pod de Jars: sobreviven ${surv.length} Cyborgs y aterrizan.`);
 };
 // Envejecimiento de los grupos de aterrizaje que no tienen condiciones (I4f)
@@ -113,7 +124,7 @@ P.landingAging = function* () {
     if (info.habitable) continue;
     for (const c of cs) {
       if (c.posthuman) continue;   // el Posthumano es inmortal
-      if (c.age >= 5) { const f = this.surviveFacesAt(c, Math.min(8, c.age)); const d = this.d6(); if (f.indexOf(d) < 0) { c.loc = 'dead'; this.soylent.push(c.id); yield this.announce(null, `${c.name} muere de viejo en el planeta sin condiciones.`); continue; } }
+      if (c.age >= 5) { const f = this.surviveFacesAt(c, Math.min(8, c.age)); const d = this.d6(); if (f.indexOf(d) < 0) { c.loc = 'dead'; this.soylent.push(c.id); yield this.announce(null, `${c.name} muere de viejo en el planeta sin condiciones.`); yield* this.checkFounder(c.ideo); continue; } }
       if (c.age < 8) c.age++;
     }
   }
@@ -169,7 +180,7 @@ P.matScore = function (id, reality) {
   tok += Object.keys(m.shadows.aug).filter(k => m.shadows.aug[k]).length; tok += Object.keys(m.shadows.goo).filter(k => m.shadows.goo[k]).length;
   tok += m.shadows.nuggets.length; tok += m.shadows.star ? 1 : 0;
   tok += Object.keys(this.medallions).filter(k => this.medallions[k] === id && !k.startsWith('seedship_')).length;
-  tok += (this.seedships || []).filter(s => s.ideo === id && this.cybAlive(this.cyborgs[s.cyb])).length;   // medallones seedship
+  tok += (this.seedships || []).filter(s => s.ideo === id).length;   // medallones seedship
   det.tokens = tok * 4; vp += det.tokens;
   return { vp, det };
 };

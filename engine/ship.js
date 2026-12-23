@@ -55,8 +55,8 @@ P.loseShield = function* (sh, eroded) {
   // el Escudo se coloca en la ranura derecha de su playmat (Busted)
   yield* this.bustSlot(sh.color, 2, { rescue: true, shield: true });
   if (eroded) {
-    if (!this.medallions.guardian) { this.awardMedallion('guardian', sh.color); yield this.announce(sh.color, `${NM(sh.color)} recibe el Medallón Guardián (primer Escudo erosionado).`); }
-    this.awardMedallion('watchdog', sh.color);
+    if (!this.medallions.guardian) { yield* this.awardMed('guardian', sh.color); yield this.announce(sh.color, `${NM(sh.color)} recibe el Medallón Guardián (primer Escudo erosionado).`); }
+    yield* this.awardMed('watchdog', sh.color);
   }
   this.noteDryMass();
 };
@@ -109,7 +109,7 @@ P.loseBlueprint = function* (shape, cause) {
   // d) efectos específicos
   if (shape === 'jars') {
     for (const id of IDEO_IDS) yield* this.bustSlot(id, 0, { rescue: cause === 'jettison' });
-    for (const c of Object.values(this.cyborgs)) if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); }
+    for (const c of Object.values(this.cyborgs)) if (c.loc === 'jar') { c.loc = 'dead'; this.soylent.push(c.id); yield* this.checkFounder(c.ideo); }
     for (const id of IDEO_IDS) { if (this.ideos[id].radioDome.where === 'jar') this.ideos[id].radioDome = { where: 'lost' }; const ed = this.earthData[id]; if (ed && !ed.faceup) { ed.lost = true; } }
     yield this.announce(null, 'Jars perdido: los embriones, cúpulas y Earth Data boca abajo se pierden; las ranuras izquierdas quedan destruidas.');
   }

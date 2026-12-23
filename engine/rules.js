@@ -51,12 +51,17 @@ P.killCyborg = function* (c, why) {
   // Matrimonios: viudedad (F4d)
   this.widow(c);
   // Medallón Founder (B12): el último en tener ambos Cyborgs en la Soylent Green Pile
-  const other = this.ideoCyborgs(c.ideo).find(x => x !== c);
-  if (other && other.loc === 'dead' && !this.medallionBlocked) { this.giveMedallion('founder', c.ideo); yield this.announce(null, 'Medallón Fundador para ' + this.ideos[c.ideo].name + ' (ambos Cyborgs en la Soylent Green Pile).'); }
+  yield* this.checkFounder(c.ideo);
   if (wasCmdr) { this.commanderCyb = null; this.needElection = 'commanderDied'; }
   return prevAssign;
 };
 // F4ci: al disolverse un matrimonio (muerte o divorcio) el anillo colocado vuelve a su trapecio (solo ESE anillo: con poligamia otros matrimonios usan otros anillos)
+// B12a: «Fundador» al ÚLTIMO que tiene a todos sus Cyborgs (los dos originales y los nacidos; no cuenta el Posthumano) en la Soylent Green Pile; se comprueba cada vez que un Cyborg entra en la pila, muera como muera.
+P.checkFounder = function* (ideo) {
+  if (this.medallionBlocked) return;
+  const cs = this.ideoCyborgs(ideo).filter(x => !x.posthuman && x.id !== 'posthuman');
+  if (cs.length && cs.every(x => x.loc === 'dead')) { const ok = yield* this.awardMed('founder', ideo); if (ok) yield this.announce(null, 'Medallón Fundador para ' + this.ideos[ideo].name + ' (todos sus Cyborgs en la Soylent Green Pile).'); }
+};
 P.endMarriage = function (m) {
   if (!this.marriages) this.marriages = [];
   this.marriages = this.marriages.filter(x => x !== m);
@@ -75,6 +80,15 @@ P.awardMedallion = function (kind, ideo) {
   const dup = Object.keys(this.medallions).find(k => k !== kind && this.medallions[k] === ideo && this.medClass(k) === cls);
   if (dup) { return false; }
   this.medallions[kind] = ideo; return true;
+};
+// B12/I2: una Ideología admite un solo Medallón por clase; si gana un segundo de la misma clase, el jugador ELIGE cuál conserva (el otro vuelve a la reserva). Devuelve true si el nuevo queda en su plancha.
+P.awardMed = function* (kind, ideo) {
+  if (this.medallions[kind] === ideo) return true;
+  const cls = this.medClass(kind); const dup = Object.keys(this.medallions).find(k => k !== kind && this.medallions[k] === ideo && this.medClass(k) === cls);
+  if (!dup) { this.medallions[kind] = ideo; return true; }
+  const r = yield this.ask(ideo, 'medalKeep', `Tu Sombra solo admite un Medallón de esta clase: ¿cuál conservas?`, [{ v: 'new', label: `Quedarme con «${kind}» (descarto «${dup}»)` }, { v: 'old', label: `Conservar «${dup}» (descarto «${kind}»)` }]);
+  if (r === 'old') return false;
+  delete this.medallions[dup]; this.medallions[kind] = ideo; return true;
 };
 P.canAwardMedallion = function (kind, ideo) { const cls = this.medClass(kind); return this.medallions[kind] === ideo || !Object.keys(this.medallions).some(k => k !== kind && this.medallions[k] === ideo && this.medClass(k) === cls); };
 P.giveMedallion = function (kind, ideo) { return this.awardMedallion(kind, ideo); };
