@@ -1630,7 +1630,7 @@ const FOOL = {
   'ISL02:X': function* () { yield* this.flipLearningRedeye(); },
   'ISL02:O': function* () { this.ship.funding = 'ubermensch'; yield this.announce(null, 'Financiación: übermensch.'); },
   'ISW01:X': function* () { yield* this.flipEndgameKing(); },
-  'ISW01:O': function* () { for (const id of IDEO_IDS) if (this.earthData[id]) this.earthData[id].faceup = true; yield this.announce(null, 'Todos los Earth Data se revelan (sin Medallón de difusión).'); },
+  'ISW01:O': function* () { for (const id of IDEO_IDS) if (this.earthData[id] && !this.earthData[id].lost) this.earthData[id].faceup = true; /* un Earth Data perdido con sus Ricettacolos (E4) ya no existe */ yield this.announce(null, 'Todos los Earth Data se revelan (sin Medallón de difusión).'); },
   'ISW05:X': function* () { yield* this.flipEndgameKing(); },
   'ISW05:O': function* (ch) {
     const sh = yield this.ask(ch, 'deckPick', 'Examina los mazos: investiga la carta que quieras (0 Estrés).', SHAPES.filter(s => this.decks[s].length).flatMap(s => this.decks[s].map(c => ({ v: { s, uid: c.uid }, label: `${c.t} (${s})` }))));
