@@ -156,13 +156,14 @@ P.d1Options = function (ideo) {
   // a/b) Mercado
   for (const mc of this.marketCards()) {
     const c = mc.card;
+    const nuggetOk = !(c.nugget && !this.unflippedOutsideCosmos().length);                 // G1b
+    const placeOk = this.researchDests(ideo, c).length > 0;                                 // G1a/G1d: debe existir un destino
     if (isCyb) {
-      if (c.nugget && !this.unflippedOutsideCosmos().length) continue;       // G1b
-      if (c.req && !IDEO_IDS.some(i => this.hasAug(i, c.req) && this.canReceiveResearch(ideo, i))) continue; // G1a
+      if (!nuggetOk || !placeOk) continue;
       opts.push({ v: { k: 'market', shape: mc.shape, row: mc.row }, label: `Investigar ${c.t}`, card: c });
     } else {
       opts.push({ v: { k: 'library', shape: mc.shape, row: mc.row }, label: `Bibliotecario: ${c.t}`, card: c });
-      if (this.computronium() && !(c.nugget && !this.unflippedOutsideCosmos().length) && !(c.req && !IDEO_IDS.some(i => this.hasAug(i, c.req)))) opts.push({ v: { k: 'market', shape: mc.shape, row: mc.row, avatar: true }, label: `Investigar ${c.t} (Computronium, sin Estrés)`, card: c });
+      if (this.computronium() && nuggetOk && placeOk) opts.push({ v: { k: 'market', shape: mc.shape, row: mc.row, avatar: true }, label: `Investigar ${c.t} (Computronium, sin Estrés)`, card: c });
     }
   }
   // c) Workcells en cualquier playmat
@@ -176,12 +177,41 @@ P.d1Options = function (ideo) {
   // Escudos en proa: celdas Jettison / EM
   for (const sh of this.ship.shields) for (const cell of this.shieldCells(sh)) if (!cell.worker) opts.push({ v: { k: 'maint', shape: 'shield', color: sh.color, cell: cell.id }, label: `Escudo ${sh.color}: ${cell.name}` });
   // Agenda del Comandante (G1b)
-  if (isCyb && ideo === this.commander && this.commanderAgenda) opts.push({ v: { k: 'agenda' }, label: 'Jugar la Agenda «' + this.commanderAgenda.t + '» (investigación)', card: this.commanderAgenda });
+  if (isCyb && ideo === this.commander && cyb.id === this.commanderCyb && this.commanderAgenda && this.researchDests(ideo, this.commanderAgenda).length) opts.push({ v: { k: 'agenda' }, label: 'Jugar la Agenda «' + this.commanderAgenda.t + '» (investigación)', card: this.commanderAgenda });
   // e) Stadium
   if (this.stadiumActive()) opts.push({ v: { k: 'stadium' }, label: 'Celda Game Stadium' });
   // f) Embarazo
   if (isCyb && this.canPregnancy(cyb)) opts.push({ v: { k: 'preg' }, label: 'Celda de Embarazo' });
   return opts;
+};
+// G1d/G1e/B6b: destinos posibles de una Workcell investigada (huecos libres, o eliminando una Workcell del propio jugador)
+P.researchDests = function (ideo, card) {
+  const dests = [];
+  for (const id of IDEO_IDS) {
+    if (card.req && !this.hasAug(id, card.req)) continue;                                  // G1a: la plancia de destino aporta el Potenciamento
+    const own = this.playerOfIdeo(id) === this.playerOfIdeo(ideo);
+    this.mats[id].slots.forEach((s, i) => {
+      if (s.busted || s.cyb) return;
+      if (s.wcs.length < 2) dests.push({ v: { mat: id, slot: i }, label: `${IDEO_NAME(id)} · ranura ${i + 1}` });
+      else if (own) for (const t of s.wcs) if (this.trashable(t)) dests.push({ v: { mat: id, slot: i, trash: t.uid }, label: `${IDEO_NAME(id)} · ranura ${i + 1} (descartar ${t.t})` });
+    });
+  }
+  return dests;
+};
+// Coloca una Workcell investigada (G1d) y, si lleva el icono TERRA, elige su cúpula de radio (G1e). Devuelve false si no hay hueco.
+P.placeResearchedCard = function* (ideo, card) {
+  const dests = this.researchDests(ideo, card); if (!dests.length) return false;
+  const d = yield this.ask(ideo, 'researchDest', `Investigas «${card.t}». ¿Dónde se coloca? (se mueve al instante)`, dests, { card });
+  if (d.trash) { const tc = this.findWorkcell(d.trash).card; yield* this.discardWorkcell(tc, true, 'descartada'); }
+  this.placeWorkcell(card, d.mat, d.slot);
+  if (card.earthware) {
+    const free = IDEO_IDS.filter(i => this.ideos[i].radioDome.where === 'jar');
+    if (free.length) {
+      const dm = yield this.ask(ideo, 'dome', 'Earthware: elige una cúpula de radio disponible para colocar en el icono.', free.map(i => ({ v: i, label: 'Cúpula ' + IDEO_NAME(i) })));
+      this.ideos[dm].radioDome = { where: 'card', uid: card.uid }; card.radio = dm;
+    }
+  }
+  return d;
 };
 P.computronium = function () { return Object.values(this.earthData).some(e => e.faceup && e.id === 'ISED06'); };
 P.isLongWorker = function (ideo) { const w = this.workerOf(ideo); return w.kind === 'cyborg' && w.cyb.id === 'long' && this.wisdomActive('long'); };
@@ -210,35 +240,11 @@ P.applyAssignment = function* (ideo, a, w) {
   const isCyb = w.kind === 'cyborg';
   if (a.k === 'market') {
     const card = this.takeMarketCard(a.shape, a.row);
-    // destino: playmat/slot (G1d), puede descartar Workcells propios (B6b)
-    const dests = [];
-    for (const id of IDEO_IDS) {
-      if (card.req && !this.hasAug(id, card.req)) continue;
-      const own = this.playerOfIdeo(id) === this.playerOfIdeo(ideo);
-      this.mats[id].slots.forEach((s, i) => {
-        if (s.busted || s.cyb) return;
-        if (s.wcs.length < 2) dests.push({ v: { mat: id, slot: i }, label: `${IDEO_NAME(id)} · ranura ${i + 1}` });
-        else if (own) for (const t of s.wcs) if (this.trashable(t)) dests.push({ v: { mat: id, slot: i, trash: t.uid }, label: `${IDEO_NAME(id)} · ranura ${i + 1} (descartar ${t.t})` });
-      });
-    }
-    if (!dests.length) { // no cabe: la carta vuelve al mercado
-      this.market[a.shape][a.row] = card;
-      yield this.announce(ideo, 'No hay hueco para la carta investigada; asignación inválida.'); return;
-    }
-    const d = yield this.ask(ideo, 'researchDest', `Investigas «${card.t}». ¿Dónde se coloca? (se mueve al instante)`, dests, { card });
-    if (d.trash) { const tc = this.findWorkcell(d.trash).card; yield* this.discardWorkcell(tc, true, 'descartada'); }
-    this.placeWorkcell(card, d.mat, d.slot);
+    const d = yield* this.placeResearchedCard(ideo, card);
+    if (!d) { this.market[a.shape][a.row] = card; yield this.announce(ideo, 'No hay hueco para la carta investigada; asignación inválida.'); return; }
     const cs = (a.avatar || (w.kind === 'cyborg' && w.cyb.id === 'brokkr' && this.wisdomActive('brokkr'))) ? 0 : a.row;
     this.addStress(ideo, cs, 'estrés creativo');
     if (cs) yield this.announce(ideo, `Estrés creativo: +${cs} Estrés en el playmat de ${IDEO_NAME(ideo)}.`);
-    // G1e Earthware: elegir cúpula disponible
-    if (card.earthware) {
-      const free = IDEO_IDS.filter(i => this.ideos[i].radioDome.where === 'jar');
-      if (free.length) {
-        const dm = yield this.ask(ideo, 'dome', 'Earthware: elige una cúpula de radio disponible para colocar en el icono.', free.map(i => ({ v: i, label: 'Cúpula ' + IDEO_NAME(i) })));
-        this.ideos[dm].radioDome = { where: 'card', uid: card.uid }; card.radio = dm;
-      }
-    }
     // Wisdom de Brokkr/Computronium: estrés creativo ya aplicado (ajustes más tarde en wisdoms.js)
     this.assign[ideo] = { k: 'researched', done: true };
     this.assign[ideo].done = true;
@@ -255,7 +261,7 @@ P.applyAssignment = function* (ideo, a, w) {
   }
   if (a.k === 'agenda') {
     const card = this.commanderAgenda; this.commanderAgenda = null;
-    yield* this.placeResearched(ideo, card); this.assign[ideo] = { k: 'researched', done: true };
+    const dd = yield* this.placeResearchedCard(ideo, card); if (!dd) { this.commanderAgenda = card; return; } this.assign[ideo] = { k: 'researched', done: true };
     yield this.announce(ideo, `El Comandante juega la Agenda «${card.t}».`); return;
   }
   if (a.k === 'maint') {

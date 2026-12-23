@@ -124,11 +124,8 @@ const FOOL = {
 };
 // Coloca una Workcell investigada en el playmat del investigador
 P.placeResearched = function* (ideo, card) {
-  const dests = [];
-  for (const id of IDEO_IDS) { if (card.req && !this.hasAug(id, card.req)) continue; this.mats[id].slots.forEach((s, i) => { if (!s.busted && !s.cyb && s.wcs.length < 2) dests.push({ v: { mat: id, slot: i }, label: `${NM(id)} · ranura ${i + 1}` }); }); }
-  if (!dests.length) { card.loc = 'deck'; this.decks[card.shape].push(card); return; }
-  const d = yield this.ask(ideo, 'researchDest', `Dónde colocar «${card.t}»:`, dests);
-  this.placeWorkcell(card, d.mat, d.slot);
+  const d = yield* this.placeResearchedCard(ideo, card);
+  if (!d) { card.loc = 'deck'; this.decks[card.shape].push(card); }
 };
 P.restoreBlueprint = function* (shape) {
   const order = ['engine', 'batteries', 'jars', 'life', 'wardens'];

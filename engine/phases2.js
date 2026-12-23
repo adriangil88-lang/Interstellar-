@@ -371,19 +371,21 @@ P.phaseD7 = function* () {
   // e) Sabidurías (Nanshe, Confucius) y Mimarobe
   yield* this.endOfD7Wisdoms();
   // f-h) Refrescar mercado
-  for (const sh of SHAPES) {
-    if (this.lostShapes && this.lostShapes[sh]) continue;
-    const col = this.market[sh];
-    // cerrar huecos desde el más bajo
-    const cards = col.filter(Boolean); while (cards.length < 3) { if (this.decks[sh].length) cards.push(this.decks[sh].shift()); else break; }
-    this.market[sh] = [cards[0] || null, cards[1] || null, cards[2] || null];
-  }
+  this.resetMarket();
   // i) nave fantasma
   if (!this.awakeIdeos().length) { yield* this.ghostGlitch(); }
   // j) recién nacidos pasan a adolescentes
   for (const c of this.liveCybs()) if (c.newborn) { c.newborn = false; }
   this.researchedThisDozyear = 0;
   this.autoMother = null; this.ship.emShields = 0; this.ship.fieldBubble = 0; this.dozyearFlags = {}; this.ship.decelNow = false; this.ship.ignitedNow = false;
+};
+// D7f–h: las cartas bajan para tapar huecos (fila 0 = la más baja, 0 Estrés), se roba del tope del mazo en el hueco más bajo; sin mazo, los huecos quedan arriba
+P.resetMarket = function () {
+  for (const sh of SHAPES) {
+    if (this.lostShapes && this.lostShapes[sh]) continue;
+    const cards = this.market[sh].filter(Boolean); while (cards.length < 3) { if (this.decks[sh].length) cards.push(this.decks[sh].shift()); else break; }
+    this.market[sh] = [cards[0] || null, cards[1] || null, cards[2] || null];
+  }
 };
 P.pachamamaGoo = function () { const c = this.cyborgs.pachamama; return c && c.loc === 'slot' && this.wisdomActive('pachamama') ? 1 : 0; };
 P.endOfD7Wisdoms = function* () {
