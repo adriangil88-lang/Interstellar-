@@ -2336,8 +2336,8 @@ P.finalScore = function* () {
   let tier = 'majorLoss';
   if (total >= 161 && worlds >= 2 && flipped >= 2) tier = 'major';
   else if (total >= 141 && worlds >= 2 && flipped >= 1) tier = 'victory';
-  else if (total >= 101) tier = 'breakeven';
-  else if (total >= 60) tier = 'minorLoss';
+  else if (total >= 101 && worlds >= 1) tier = 'breakeven';   // J2: Empate 101–140 exige ≥1 mundo colonizado
+  else if (total >= 60 && worlds >= 1) tier = 'minorLoss';   // J2: Derrota 60–100 exige ≥1 mundo colonizado
   this.result = { outcome: 'coop', total, tier, worlds, flipped, per };
   const names = { major: 'VICTORIA MAYOR', victory: 'VICTORIA', breakeven: 'EMPATE', minorLoss: 'derrota menor', majorLoss: 'derrota mayor' };
   yield this.announce(null, `Fin cooperativo: ${total} PV, ${worlds} mundo(s), ${flipped} Nugget(s) volteados → ${names[tier]}.`);
