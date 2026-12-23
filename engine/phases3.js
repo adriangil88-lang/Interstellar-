@@ -32,7 +32,7 @@ P.phaseD4 = function* () {
   while (rest.length) {
     let c;
     if (rest.length === 1) c = rest[0];
-    else c = yield this.ask(this.commander, 'maintOrder', 'Comandante: elige qué celda de mantenimiento se resuelve ahora (D4).', rest.map(x => ({ v: x, label: x.a.k === 'stadium' ? `Stadium (${NM(x.id)})` : `${NM(x.id)}: ${x.a.shape} · ${this.cellName(x.a)}` })));
+    else c = yield this.ask(this.helmIdeo(), 'maintOrder', 'Comandante: elige qué celda de mantenimiento se resuelve ahora (D4).', rest.map(x => ({ v: x, label: x.a.k === 'stadium' ? `Stadium (${NM(x.id)})` : `${NM(x.id)}: ${x.a.shape} · ${this.cellName(x.a)}` })));
     rest = rest.filter(x => x !== c);
     if (!this.assign[c.id] || this.assign[c.id] !== c.a && this.assign[c.id].k !== c.a.k) { continue; }   // el trabajador pudo morir/ser reasignado
     yield* this.doTask(c.id, c.a);
@@ -87,9 +87,9 @@ P.doTask = function* (id, a) {
       // E2i: «a menos que la ignición sea para Dropstone o Pod Ricettacolo, cambia la velocidad»: con una de esas tareas asignada este Dozyear el motor se enciende sin cambiar la velocidad
       const forAux = IDEO_IDS.some(i => { const x = this.assign[i]; return x && x.k === 'maint' && (x.cell === 'dropstone' || x.cell === 'jarspod'); });
       if (forAux) { this.burnFuel(1); yield this.announce(null, `Ignición para ${'Dropstone / Pod'}: sin cambio de velocidad. Combustible ${FUEL_TRACK[this.ship.fuel] || 'VACÍO'}.`); yield* this.engineStress(); return; }
-      let r = yield this.ask(this.commander, 'ignition', 'Comandante: decide la ignición del motor.', opts);
+      let r = yield this.ask(this.helmIdeo(), 'ignition', 'Comandante: decide la ignición del motor.', opts);
       const pr = yield* this.helmProtest('la ignición del motor');
-      if (pr) r = yield this.ask(this.commander, 'ignition', 'Nuevo Comandante: decide la ignición del motor.', opts);
+      if (pr) r = yield this.ask(this.helmIdeo(), 'ignition', 'Nuevo Comandante: decide la ignición del motor.', opts);
       this.burnFuel(r.n); this.setSpeed(this.ship.speed + r.d * r.n); this.ship.decelNow = r.d < 0;
       if (this.ship.speed > 0) this.ship.orbitStar = null;
       yield this.announce(null, `Ignición: velocidad ${this.ship.speed}, combustible ${FUEL_TRACK[this.ship.fuel] || 'VACÍO'}.`);
@@ -293,6 +293,7 @@ P.worldInfo = function (starNode, slotIdx, wi, party) {
 
 // ---------- D5 Movimiento ----------
 P.phaseD5 = function* () {
+  this.ship.ghost = this.isGhost();
   yield* this.moveRadios();
   yield* this.moveWisps();
   yield* this.helmDecisions();
@@ -332,7 +333,7 @@ P.moveWisps = function* () {
   }
 };
 P.helmDecisions = function* () {
-  const cmd = this.commander; if (!cmd) { this.ship.ghost = true; return; }
+  const cmd = this.helmIdeo(); if (!cmd) return;   // F5a: con nave fantasma decide la última Ideología que estuvo al mando
   // a) Erradicar/Domesticar (alerta) para las peleas de Goo del próximo Dozyear
   const a = yield this.ask(cmd, 'alert', 'Comandante: alerta para las peleas de Goo (rojo = erradicar, amarillo = domesticar).', [{ v: 'yellow', label: 'Amarilla (domesticar)' }, { v: 'red', label: 'Roja (erradicar)' }]);
   this.ship.alert = a;
@@ -358,14 +359,14 @@ P.moveStarship = function* (fixedSteps) {
     if (!nexts.length) break;   // D5h: al entrar en el espacio con flecha de salida se sale del mapa (los eventos de los espacios recorridos sí se aplican)
     let nx;
     if (nexts.length === 1) nx = nexts[0];
-    else nx = yield this.ask(this.commander, 'path', 'Comandante: elige el camino en la intersección.', nexts.map(n => ({ v: n, label: 'Hacia espacio ' + n, node: n })));
+    else nx = yield this.ask(this.helmIdeo(), 'path', 'Comandante: elige el camino en la intersección.', nexts.map(n => ({ v: n, label: 'Hacia espacio ' + n, node: n })));
     sh.prev = sh.pos; sh.pos = nx; passed.push(nx);
   }
   // Eventos tras completar el movimiento
   for (let pi = 0; pi < passed.length; pi++) { yield* this.onEnterSpace(passed[pi], { final: pi === passed.length - 1 }); if (this.over) return; }   // «final» = último espacio del movimiento (no cualquier visita al mismo nodo)
   // k) orientación final
   const fw = this.map.adj[sh.pos].filter(n => n !== sh.prev);
-  if (fw.length > 1) sh.facing = yield this.ask(this.commander, 'facing', 'Comandante: orientación final de Exodus (no puede ser de donde vino).', fw.map(n => ({ v: n, label: 'Hacia ' + n, node: n })));
+  if (fw.length > 1) sh.facing = yield this.ask(this.helmIdeo(), 'facing', 'Comandante: orientación final de Exodus (no puede ser de donde vino).', fw.map(n => ({ v: n, label: 'Hacia ' + n, node: n })));
   else sh.facing = fw[0] != null ? fw[0] : null;
   if (!fw.length) yield* this.leaveMap();
 };
@@ -396,13 +397,13 @@ P.onEnterSpace = function* (n, o) {
   if (t === 'sunlens' && o.final) {
     // g) Oort icebraking opcional
     if (sh.speed > 0 && this.canDischarge(1) && this.hasBatteries()) {
-      const ok = yield this.askYesNo(this.commander, 'icebrake', 'Oort icebraking: ¿descargar baterías 1 paso y decelerar 1 (riesgo de plasma)?');
+      const ok = yield this.askYesNo(this.helmIdeo(), 'icebrake', 'Oort icebraking: ¿descargar baterías 1 paso y decelerar 1 (riesgo de plasma)?');
       if (ok) { this.discharge(1); this.setSpeed(sh.speed - 1); yield* this.plasmaRoll(4, 'Oort icebraking'); this.mustContinue = true; }
     }
   }
-  if (t === 'amat' && this.commander) { const nug = this.ship.bow.concat(...IDEO_IDS.filter(i => i !== this.commander).map(i => this.mats[i].shadows.nuggets)).filter(x => !x.flipped); if (nug.length) { const pk = nug[Math.floor(this.rand() * nug.length)]; yield this.announce(this.commander, `Chorro Amat: el Comandante mira en privado un Nugget: ${pk.val}.`, { private: this.commander }); } }
+  if (t === 'amat' && this.helmIdeo()) { const nug = this.ship.bow.concat(...IDEO_IDS.filter(i => i !== this.helmIdeo()).map(i => this.mats[i].shadows.nuggets)).filter(x => !x.flipped); if (nug.length) { const pk = nug[Math.floor(this.rand() * nug.length)]; yield this.announce(this.helmIdeo(), `Chorro Amat: el Comandante mira en privado un Nugget: ${pk.val}.`, { private: this.helmIdeo() }); } }
   if (t === 'star' && o.final && sh.speed > 0 && this.nodeType(n) === 'star' && this.hasSubstar(n) && this.canDischarge(1) && this.hasBatteries()) {
-    const ok = yield this.askYesNo(this.commander, 'fryby', 'Fryby: ¿descargar baterías 1 paso y sumergirte en la Substar para decelerar 1 (riesgo de plasma)?');
+    const ok = yield this.askYesNo(this.helmIdeo(), 'fryby', 'Fryby: ¿descargar baterías 1 paso y sumergirte en la Substar para decelerar 1 (riesgo de plasma)?');
     if (ok) { this.discharge(1); this.setSpeed(sh.speed - 1); yield* this.plasmaRoll(5, 'Fryby'); }
   }
   if (t === 'star' && o.final && sh.speed === 0) { sh.orbitStar = n; yield this.announce(null, 'Exodus entra en órbita de ' + this.starName(n) + '.'); }
@@ -420,7 +421,7 @@ const PLASMA = P._PLASMA = {
 P.plasmaColumn = function (row, eff) { return PLASMA[row][Math.min(eff, 6)] || null; };
 P.plasmaRoll = function* (row, why, o) {
   o = o || {};
-  const rolls = this.ship.ghost ? 2 : 1;
+  const rolls = this.isGhost() ? 2 : 1;   // F5a/H6: dos tiradas si es nave fantasma
   const mod = (o.dustbug ? 1 : 0) + (this.ship.emShields || 0) + (this.ship.fieldBubble || 0) + (this.dozyearFlags.podBonus && row === 1 ? this.dozyearFlags.podBonus : 0) + (this.hannoMod ? this.hannoMod() : 0);
   const results = [];
   for (let k = 0; k < rolls; k++) {

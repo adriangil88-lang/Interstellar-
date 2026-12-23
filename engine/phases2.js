@@ -21,7 +21,7 @@ P.checkElection = function* () {
   const cybsOf = i => this.ideoCyborgs(i).filter(c => c.loc === 'slot' && !c.newborn);
   const cands = this.awakeIdeos();
   const awakeC = cands.reduce((a, i) => a.concat(cybsOf(i)), []);
-  if (awakeC.length === 0) { yield this.announce(null, 'Nadie despierto: no hay elección (nave fantasma).'); this.commander = null; return; }
+  if (awakeC.length === 0) { yield this.announce(null, 'Nadie despierto: no hay elección (nave fantasma).'); if (this.commander) this.lastCommander = this.commander; this.commander = null; return; }
   let winnerCyb;
   const seatsWith = [...new Set(cands.map(i => this.mats[i].controlledBy))];
   const woC = awakeC.find(c => c.id === 'wophe' && this.wisdomActive('wophe'));
@@ -127,7 +127,7 @@ P.phaseD3 = function* () {
   while (rest.length) {
     let job;
     if (rest.length === 1) job = rest[0];
-    else job = yield this.ask(this.commander, 'rollOrder', 'Comandante: elige la siguiente celda a resolver (D3).', rest.map(j => ({ v: j, label: j.label })));
+    else job = yield this.ask(this.helmIdeo(), 'rollOrder', 'Comandante: elige la siguiente celda a resolver (D3).', rest.map(j => ({ v: j, label: j.label })));
     rest = rest.filter(j => j !== job);
     if (job.k === 'wc') yield* this.workcellRoll(job);
     else if (job.k === 'goo') yield* this.gooRoll(job);
@@ -219,12 +219,12 @@ P.gooRoll = function* (job) {
   for (const r of rolls) if (r.w.kind === 'cyborg' && r.crit) yield* this.killCyborg(r.w.cyb, 'muerto por el Goo');
   if (win.length) {
     if (red) {
-      const chief = win.length === 1 ? win[0].id : yield this.ask(this.commander, 'chief', 'Elige el Ingeniero Jefe de la pelea de Goo.', win.map(r => ({ v: r.id, label: NM(r.id) })));
+      const chief = win.length === 1 ? win[0].id : yield this.ask(this.helmIdeo(), 'chief', 'Elige el Ingeniero Jefe de la pelea de Goo.', win.map(r => ({ v: r.id, label: NM(r.id) })));
       this.killGoo(shape);
       this.awardMedallion('champion', chief);
       yield this.announce(chief, `Goo (${shape}) eliminado. ${NM(chief)} recibe el Medallón Campeón.`);
     } else {
-      const chief = win.length === 1 ? win[0].id : yield this.ask(this.commander, 'chief', 'Elige quién se queda el Goo domesticado.', win.map(r => ({ v: r.id, label: NM(r.id) })));
+      const chief = win.length === 1 ? win[0].id : yield this.ask(this.helmIdeo(), 'chief', 'Elige quién se queda el Goo domesticado.', win.map(r => ({ v: r.id, label: NM(r.id) })));
       this.domesticateGoo(shape, chief);
       yield this.announce(chief, `Goo (${shape}) domesticado por ${NM(chief)}.`);
     }
@@ -412,8 +412,7 @@ P.endOfD7Wisdoms = function* () {
     }
   }
 };
-P.ghostGlitch = function* () {
-  for (const i of IDEO_IDS) if (this.stressOf(i) > 0) this.addStress(i, -1);
+P.ghostGlitch = function* () {   // F5b (el −1 Estrés de las Ideologías dormidas ya lo da D7d)
   for (const i of IDEO_IDS) {
     const opts = [];
     for (const s of SHAPES) if (this.mats[i].shadows.aug[s]) opts.push({ v: { aug: s }, label: 'Aumento ' + s });

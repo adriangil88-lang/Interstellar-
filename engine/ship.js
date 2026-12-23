@@ -75,7 +75,7 @@ P.bustSlot = function* (matId, idx, o) {
       const opts = [{ v: null, label: 'No rescatar' }];
       for (const d of dest) opts.push({ v: { to: d.i }, label: `Rescatar a ${cyb.name} → ranura ${d.i + 1}` });
       for (const d of destTrash) opts.push({ v: { to: d.i, trash: true }, label: `Rescatar a ${cyb.name} → ranura ${d.i + 1} (descartando sus Workcells)` });
-      const r = yield this.ask(this.commander, 'rescue', `Rescate del Comandante: ${cyb.name} está en una ranura que se pierde.`, opts);
+      const r = yield this.ask(this.helmIdeo(), 'rescue', `Rescate del Comandante: ${cyb.name} está en una ranura que se pierde.`, opts);
       if (r) {
         if (r.trash) for (const w of m.slots[r.to].wcs.slice()) yield* this.discardWorkcell(w, false, 'descartada por rescate');
         s.cyb = null; m.slots[r.to].cyb = cyb; cyb.slot = r.to; rescued = true;
@@ -133,7 +133,7 @@ P.slenderize = function* (shape, chief, opts) {
     if (a && a.k === 'maint' && a.shape === shape && !valid.has(a.cell)) {
       const free = this.maintCells(bp).filter(c => !c.worker);
       this.releaseCell(id);
-      if (free.length) { const r = yield this.ask(this.commander, 'reassignCell', `El Comandante reasigna al Trabajador de ${NM(id)} a una celda libre.`, free.map(c => ({ v: c.id, label: c.name }))); const as = { k: 'maint', shape, cell: r }; this.assign[id] = as; this.occupyCell(as, id); }
+      if (free.length) { const r = yield this.ask(this.helmIdeo(), 'reassignCell', `El Comandante reasigna al Trabajador de ${NM(id)} a una celda libre.`, free.map(c => ({ v: c.id, label: c.name }))); const as = { k: 'maint', shape, cell: r }; this.assign[id] = as; this.occupyCell(as, id); }
     }
   }
   if (!opts.noShield) {
@@ -156,7 +156,7 @@ P.resolveNotices = function* () {
     if (this.ship.speed > 0) o.push({ v: 'down', label: 'Velocidad −1' });
     const nb = this.map.adj[this.ship.pos] || [];
     for (const n of nb) o.push({ v: { move: n }, label: 'Mover la nave 1 espacio → ' + n, node: n });
-    const r = yield this.ask(this.commander, 'massNotice', 'Aviso de masa seca: cambia la velocidad 1 paso o mueve la nave 1 espacio (no es ignición).', o);
+    const r = yield this.ask(this.helmIdeo(), 'massNotice', 'Aviso de masa seca: cambia la velocidad 1 paso o mueve la nave 1 espacio (no es ignición).', o);
     if (r === 'up') this.setSpeed(this.ship.speed + 1); else if (r === 'down') this.setSpeed(this.ship.speed - 1);
     else if (r && r.move != null) { this.ship.prev = this.ship.pos; this.ship.pos = r.move; yield this.announce(null, 'La nave se desplaza 1 espacio.'); yield* this.onEnterSpace(r.move, { noPhaseMove: true }); }
   }

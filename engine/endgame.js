@@ -127,7 +127,7 @@ P.endgameCheck = function* () {
   if (sh.offMap) { this.over = { reason: 'exit' }; yield this.announce(null, 'Exodus está fuera del mapa: la partida termina con el conteo de PV (D5h).'); return; }
   // J1d: «Si el Comandante quiere entrar en la órbita del Sol, la Tierra enviará remolcadores para frenar la nave si va demasiado rápido»
   if (sh.speed > 0 && sh.pos === this.map.sol && this.dozyear > 1 && sh.leftSol) {
-    const r = yield this.ask(this.commander, 'solOrbit', 'Exodus está en Sol con velocidad > 0. ¿Entrar en la órbita del Sol? La Tierra enviará remolcadores para frenar la nave (sin combustible).', [{ v: true, label: 'Sí: remolcadores, velocidad 0 y fin de la partida' }, { v: false, label: 'No: seguir en movimiento' }]);
+    const r = yield this.ask(this.helmIdeo(), 'solOrbit', 'Exodus está en Sol con velocidad > 0. ¿Entrar en la órbita del Sol? La Tierra enviará remolcadores para frenar la nave (sin combustible).', [{ v: true, label: 'Sí: remolcadores, velocidad 0 y fin de la partida' }, { v: false, label: 'No: seguir en movimiento' }]);
     if (r) { this.setSpeed(0); sh.decelNow = true; yield this.announce(null, 'Remolcadores de la Tierra frenan a Exodus hasta velocidad 0 en la órbita de Sol.'); }
   }
   if (sh.speed === 0 && sh.pos === this.map.sol && this.dozyear > 1 && sh.leftSol) {
@@ -148,7 +148,7 @@ P.endgameCheck = function* () {
       }
       if (hab.length) {
         // I6c: si hay varios mundos habitables (Goldilocks y Troglodita), el Comandante decide
-        const pick = hab.length === 1 ? hab[0].v : yield this.ask(this.commander, 'arrivalWorld', 'Llegada obligatoria: el Comandante elige el mundo donde aterrizar.', hab);
+        const pick = hab.length === 1 ? hab[0].v : yield this.ask(this.helmIdeo(), 'arrivalWorld', 'Llegada obligatoria: el Comandante elige el mundo donde aterrizar.', hab);
         this.over = { reason: 'arrival', star: st, slot: pick.slot, wi: pick.wi, world: rec.slots[pick.slot].worlds[pick.wi][1] };
         yield this.announce(null, `¡LLEGADA! Todos los Cyborgs supervivientes llegan a ${this.over.world}. La partida termina.`);
         return;

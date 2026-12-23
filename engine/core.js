@@ -145,6 +145,7 @@ class Game {
     this.learning = 'blueeye';    // E6d
     this.endgame = 'coop';        // E6c ('coop' | 'king')
     this.commander = null;        // ideología del Comandante
+    this.lastCommander = null;    // última Ideología que estuvo al mando (F5a)
     this.commanderCyb = null;
     this.firstMate = null;
     this.regs = { enforced: {} }; // regulaciones activas este Dozyear
@@ -190,6 +191,8 @@ class Game {
   fuelTanks() { return FUEL_TRACK[this.ship.fuel]; }
   dryMass() { return this.ship.bps.reduce((a, b) => a + (b.fat ? 2 : 1), 0) * 40 + this.ship.shields.length * 0; }   // 400 t al inicio (5 fat = 10 masas)
   lawOf(id) { return MARRIAGE_LAW[id]; }
+  helmIdeo() { return this.commander || this.lastCommander || null; }   // F5a: nave fantasma → la última Ideología al mando decide en el timón
+  isGhost() { return !this.over && this.awakeIdeos().length === 0; }   // F5: ningún Trabajador Despierto
   commanderLaw() { return MARRIAGE_LAW[this.commander]; }
   regAllowed(reg) { return REGS[reg].indexOf(this.commander) >= 0; }
   cybOnMat(id) { return this.mats[id].slots.map(s => s.cyb).filter(Boolean); }
