@@ -217,7 +217,6 @@ P.computronium = function () { return Object.values(this.earthData).some(e => e.
 P.isLongWorker = function (ideo) { const w = this.workerOf(ideo); return w.kind === 'cyborg' && w.cyb.id === 'long' && this.wisdomActive('long'); };
 P.canPregnancy = function (c) { return c.age >= 1 && c.age <= 4 && (c.sex === 'F' || c.hermaphrodite) && !c.posthuman && !c.newborn; };
 P.stadiumActive = function () { return Object.values(this.earthData).some(e => e.faceup && /Stadium/i.test(e.t)); };
-P.canReceiveResearch = function (ideo, destIdeo) { return this.playerOfIdeo(destIdeo) === this.playerOfIdeo(ideo) || true; };
 
 P.phaseD1 = function* () {
   this.ship.orbitD4 = this.ship.orbitStar != null && this.ship.speed === 0;   // I3: misiones orbitales solo si EMPEZÓ el Dozyear en órbita (D1–D4 lo leen)
@@ -249,7 +248,6 @@ P.applyAssignment = function* (ideo, a, w) {
     if (cs) yield this.announce(ideo, `Estrés creativo: +${cs} Estrés en el playmat de ${IDEO_NAME(ideo)}.`);
     // Wisdom de Brokkr/Computronium: estrés creativo ya aplicado (ajustes más tarde en wisdoms.js)
     this.assign[ideo] = { k: 'researched', done: true };
-    this.assign[ideo].done = true;
     yield this.announce(ideo, `${IDEO_NAME(ideo)} investigó «${card.t}» → ${IDEO_NAME(d.mat)}.`);
     this.researchedThisDozyear = (this.researchedThisDozyear || 0) + 1;
     return;
@@ -396,7 +394,7 @@ P.enforceRegulation = function* (reg) {
   }
   if (reg === 'arranged') {
     const opts = []; (this.marriages || []).forEach((m, i) => opts.push({ v: { div: i }, label: `Divorciar a ${m.ideos.map(IDEO_NAME).join(' y ')}` }));
-    for (const a of IDEO_IDS) for (const b of this.adjacentIdeos(a)) if (a < b || true) {
+    for (const a of IDEO_IDS) for (const b of this.adjacentIdeos(a)) {
       const wa = this.workerOf(a), wb = this.workerOf(b);
       if (a !== this.posthuman && b !== this.posthuman && wa.kind === 'cyborg' && wb.kind === 'cyborg' && !(this.marriages || []).some(m => m.ideos.indexOf(a) >= 0 && m.ideos.indexOf(b) >= 0) && IDEO_IDS.indexOf(a) < IDEO_IDS.indexOf(b) + 0.5)
         opts.push({ v: { wed: [a, b] }, label: `Casar a ${IDEO_NAME(a)} con ${IDEO_NAME(b)}` });

@@ -141,7 +141,6 @@ P.workcellRoll = function* (job) {
   const f = this.findWorkcell(job.uid); if (!f) return;
   const card = f.card; const shape = card.shape;
   if (card.nugget && !this.unflippedOutsideCosmos().length) { yield this.announce(null, `«${card.t}»: sin Nuggets sin voltear fuera del Cosmos; no se puede tirar.`); return; }
-  if (card.useReq && !this.useReqMet(card)) { yield this.announce(null, `«${card.t}»: no se cumplen los requisitos de uso.`); return; }
   const redeye = this.learning === 'redeye';
   const rolls = [];
   for (const id of job.workers) {
@@ -195,7 +194,6 @@ P.workcellRoll = function* (job) {
   // Las Workcells con éxito vuelven los dados al trapecio en D7
 };
 P.riskyIgnored = function () { return Object.values(this.earthData).some(e => e.faceup && e.id === 'ISED02'); };
-P.useReqMet = function (card) { return true; };
 P.checkPosthumanByAug = function* () {
   if (this.posthuman) return;
   const c = IDEO_IDS.filter(i => this.countAug(i) >= 4);
@@ -211,7 +209,7 @@ P.gooRoll = function* (job) {
     const w = this.workerOf(id);
     const rd = this.rollCyborgDie(id);
     let d = rd.d; if (rd.d2 != null) d = yield this.ask(id, 'posthumanDie', `Posthumano: dados ${rd.d} y ${rd.d2}; elige uno.`, [{ v: rd.d, label: String(rd.d) }, { v: rd.d2, label: String(rd.d2) }]);
-    rolls.push({ id, w, d, aug: this.augmented(id, shape) && true, ...this.gooDie(d, this.augmented(id, shape)) });
+    rolls.push({ id, w, d, aug: this.augmented(id, shape), ...this.gooDie(d, this.augmented(id, shape)) });
   }
   const red = this.ship.alert === 'red';
   const noEat = this.gooPassive && this.gooPassive.dozyear === this.dozyear;
@@ -281,6 +279,7 @@ P.motherhoodRoll = function* (job) {
   yield* this.bearNewborn(nb);
 };
 P.slotForNewborn = function (ideo) { return this.mats[ideo].slots.some(s => !s.busted && !s.cyb && s.wcs.every(w => this.trashable(w))); };
+P.posthumanIdeo = function (ideo) { return this.posthuman === ideo && false; };   // el Posthumano ya no tiene Cyborgs normales: sus Cyborgs mueren por Asimilación (E6c)
 P.newbornCandidates = function (motherIdeo) {
   const out = [];
   for (const c of Object.values(this.cyborgs)) {
@@ -292,7 +291,6 @@ P.newbornCandidates = function (motherIdeo) {
   }
   return out;
 };
-P.posthumanIdeo = function (ideo) { return this.posthuman === ideo && false; };
 P.bearNewborn = function* (nb) {
   const id = nb.ideo; const mat = this.mats[id];
   const freeSlots = mat.slots.map((s, i) => ({ s, i })).filter(({ s }) => !s.busted && !s.cyb && s.wcs.every(w => this.trashable(w)));   // B6b: solo se eliminan Workcells sin fichas

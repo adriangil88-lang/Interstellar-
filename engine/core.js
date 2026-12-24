@@ -77,7 +77,6 @@ class Game {
         avatar: { where: 'jar' },  // 'jar' | 'trap' | cell asignada (ver assign)
         ringAvailable: true,       // anillo matrimonial en su trapecio (F4a)
         radioDome: { where: 'jar' },   // 'jar' | 'card' | 'map'
-        shieldBP: { busted: true },
       };
     }
     // Cyborgs: 12 (1M+1F por ideología), todos jóvenes Edad 1, en las Jars (C2)
@@ -189,7 +188,6 @@ class Game {
   humanIdeos() { return IDEO_IDS.filter(i => !this.playerOfIdeo(i).ai); }
   fuelSteps() { return this.ship.fuel; }
   fuelTanks() { return FUEL_TRACK[this.ship.fuel]; }
-  dryMass() { return this.ship.bps.reduce((a, b) => a + (b.fat ? 2 : 1), 0) * 40 + this.ship.shields.length * 0; }   // 400 t al inicio (5 fat = 10 masas)
   lawOf(id) { return MARRIAGE_LAW[id]; }
   helmIdeo() { return this.commander || this.lastCommander || null; }   // F5a: nave fantasma → la última Ideología al mando decide en el timón
   isGhost() { return !this.over && this.awakeIdeos().length === 0; }   // F5: ningún Trabajador Despierto
