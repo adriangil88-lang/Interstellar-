@@ -428,3 +428,15 @@ Límites declarados (equivalentes o sin regla observable, también en la cabecer
 Reglas cubiertas: ranura derecha busted al inicio; Rayo de plasma C1 (azar entre Blueprints y Escudos, Escudo erosionado, +1 Nugget); Jettison (con ≥2 piezas, Escudo sin erosión, Blueprint por jettison); Medallones de Inseminación (máx. 4, elige el Comandante); Fundador sin contar al Posthumano; recién nacido descarta Workcells no voluntariamente; ISE01 X; lupa desconocida. 12 mutaciones dirigidas, 12 detectadas.
 
 Límite nuevo: `ideos[].shieldBP` (core:80) es un campo sin uso. Resto de límites como en 111–113.
+
+## 115 — Decimotercer barrido de mutación masiva (semilla 1123581)
+
+300 mutantes aleatorios contra los oráculos 47–114 (sin 86 y 88–91): 267 muertos, 33 supervivientes (89 %). Los que tienen regla del libro se cierran en `audit/oracle115.js` (129 comprobaciones, 0 fallos). **No se encontró ningún defecto del motor.**
+
+Reglas cubiertas: nave sin ignición ni estatorreactor al inicio; votación (cada jugador vota con una ideología que controla); Posthumano (descarta Workcells no voluntariamente y ocupa la ranura); ISW05 O (investiga exactamente la carta elegida); `taskPossible`; `exploreStar` (false sin sistema o ya explorado); tareas con baterías (coste 0 vs ≥1). 10 mutaciones dirigidas, 10 detectadas.
+
+### Oráculo 90 — fallo intermitente (diagnóstico)
+- El único aleatorio del oráculo (`Math.random` del toque lejano M4) pasa a un PRNG con semilla (`SEED=n node audit/oracle90.js 6`).
+- Con semillas 1–60 falló en 33, 37, 39, 57 y 58, pero **repetir la misma semilla no siempre reproduce el fallo**: hay otra fuente de no determinismo (temporizadores de la interfaz).
+- Diagnóstico con el detalle ampliado: en el fallo, la última respuesta registrada no es ninguna de las opciones capturadas (`ansIdx:-1`; por ejemplo, la opción esperada era un nodo `193` y la respuesta registrada fue `"authority"`, de otra petición `bliss`). Es decir, la petición avanzó por su cuenta entre la captura y el toque; **no se ha visto una respuesta equivocada a una misma petición**. Queda sin resolver si la causa es una carrera de la prueba o un avance automático de la interfaz.
+- La comparación ahora es por valor (JSON) y el mensaje de fallo incluye `last`, `want`, `nopts`, `kind`.
