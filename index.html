@@ -1402,7 +1402,6 @@ P.becomePosthuman = function* (ideo, how) {
 P.phaseD6 = function* () {
   const protectedCyb = this.sangrecytes || null;
   for (const c of this.liveCybs().filter(x => x.loc === 'slot' && !x.posthuman)) {
-    if (c.loc !== 'slot') continue;
     if (c.newborn) { continue; }
     if (protectedCyb === c.id) { yield this.announce(c.ideo, `${c.name} no envejece ni hace tirada de desgaste (Sangrecytes).`); continue; }
     const ageAdj = this.isOld(c) ? this.adjustedAge(c) : null;
@@ -1412,7 +1411,7 @@ P.phaseD6 = function* () {
       yield this.announce(c.ideo, `Desgaste de ${c.name} (edad ajustada ${ageAdj}): ${d} → ${ok ? 'sobrevive' : 'muere'}.`);
       if (!ok) { yield* this.killCyborg(c, c.sex === 'F' ? 'cáncer' : 'Alzheimer'); continue; }
     }
-    if (c.loc === 'slot' && !this.landingParty(c)) { if (c.age < 8) c.age++; }
+    if (c.age < 8) c.age++;   // los Cyborgs de ranura envejecen un año (máx. 8)
   }
   this.sangrecytes = null;
   // Cyborgs de los aterrizajes: envejecen si faltan condiciones (se gestiona en pods.js)
@@ -1431,7 +1430,6 @@ P.surviveFacesAt = function (c, a) {   // dados de supervivencia de la carta del
   return DATA.survive[String(Math.max(5, Math.min(8, a)))] || [];
 };
 P.surviveFaces = function (c) { return this.surviveFacesAt(c, this.adjustedAge(c)); };
-P.landingParty = function (c) { return false; };
 
 // ---------- D7 Refresco ----------
 P.phaseD7 = function* () {

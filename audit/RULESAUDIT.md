@@ -488,3 +488,9 @@ Límites nuevos: `foolSuccess` y `researchedThisDozyear` son contadores sin lect
 ## Limpieza de código muerto (tras el oráculo 123)
 - Eliminados (sin cambio de comportamiento; regresión 47–123, tests y oráculo 52 verdes): `canReceiveResearch` (sin usos), `useReqMet` y su comprobación (siempre true), `&& true` de gooDie, `a < b || true` de matrimonio concertado, `.done = true` duplicado, `dryMass` duplicado de core (el efectivo es ship.js), `shieldBP` (campo sin lectura).
 - `posthumanIdeo` se mantiene (el oráculo 102 lo usa como gancho; en juego es siempre false porque la Asimilación mata a los Cyborgs del Posthumano).
+
+## Oráculo 124 (barrido de mutación nº 21, semilla 1732051)
+- Tras la limpieza de código muerto: 300 mutantes contra 47–123: 279 muertos (93 %), 21 supervivientes (casi todos límites ya declarados). `audit/oracle124.js`: 90 comprobaciones, 0 fallos.
+- Cubre: [D6] envejecimiento (solo Cyborgs en ranura; máx. 8; no recién nacido/Posthumano/Sangrecytes), `makeWorkcell`. Se eliminó el filtro redundante de D6 y `landingParty` (siempre false).
+- Mutaciones dirigidas: 9 de 9 detectadas. Sin defectos del motor.
+- Límites restantes: ver cabecera del oráculo 124 (reloj anti-estancamiento, contadores sin lectura, Fisher–Yates, asientos de respaldo, etiquetas, guardas de módulo).
