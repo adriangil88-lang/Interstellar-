@@ -472,3 +472,9 @@ Límites nuevos: `foolSuccess` y `researchedThisDozyear` son contadores sin lect
 - Cubre: [H1d] dado aumentado en la tirada de Workcell (Cyborg Aumentado; Avatar solo con «ojos rojos»), [H3] la tirada de Goo exige Blueprint de esa forma.
 - Mutaciones dirigidas: 10 de 10 detectadas. Sin defectos del motor.
 - Límites: `decelNow` con `<=`, `done:true` redundante, `&& true` de gooDie, ranura -1 del Posthumano, etiquetas, `impactDone`, y los de 111–119.
+
+## Oráculo 121 (barrido de mutación nº 19, semilla 1414214)
+- 300 mutantes contra los oráculos 47–120: 277 muertos (92 %), 23 supervivientes. `audit/oracle121.js`: 60 comprobaciones, 0 fallos.
+- Cubre: [E1d] Neutrones (descarte no voluntario de las sensibles), tarea Decantar (Avatar, embriones, Blueprint Jars, ranura libre), wisdomOf con y sin Cyborg despierto.
+- Mutaciones dirigidas: 9 de 9 detectadas (dos provocan caída del motor, también cuentan). Sin defectos del motor.
+- Límites: `foolSuccess`, `posthumanIdeo`, `dryMass` duplicado, etiquetas, `Math.min(8,edad)`, `Math.min(eff,6)`, `isototal`, SEATS, reloj anti-estancamiento, `decelNow`, `impactDone` y los de 111–120.
