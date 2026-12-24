@@ -494,3 +494,9 @@ Límites nuevos: `foolSuccess` y `researchedThisDozyear` son contadores sin lect
 - Cubre: [D6] envejecimiento (solo Cyborgs en ranura; máx. 8; no recién nacido/Posthumano/Sangrecytes), `makeWorkcell`. Se eliminó el filtro redundante de D6 y `landingParty` (siempre false).
 - Mutaciones dirigidas: 9 de 9 detectadas. Sin defectos del motor.
 - Límites restantes: ver cabecera del oráculo 124 (reloj anti-estancamiento, contadores sin lectura, Fisher–Yates, asientos de respaldo, etiquetas, guardas de módulo).
+
+## Oráculo 125 (barrido de mutación nº 22, semilla 1111111)
+- 300 mutantes contra 47–124: 281 muertos (94 %), 19 supervivientes. `audit/oracle125.js`: 114 comprobaciones, 0 fallos.
+- Cubre: [E2] Prospect (sin Nuggets no se completa; con uno solo no se pregunta; con varios elige el jugador), Decantar (un solo embrión sin pregunta; varios eligen), [F4] endMarriage (devuelve el anillo, sin anillo o ideología desconocida no falla).
+- Mutaciones dirigidas: 8 de 8 detectadas. Sin defectos del motor.
+- Límites restantes: reloj anti-estancamiento, `foolSuccess`, asientos de respaldo, `isototal`, bucle 12, `Math.min(eff,6)`, Éxtasis de exogamia (`stress>0` equivalente), etiquetas, guardas de módulo (cabecera del oráculo 125).
