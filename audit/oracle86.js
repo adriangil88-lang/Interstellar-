@@ -24,7 +24,7 @@ const bump = (k, n) => { cnt[k] = (cnt[k] || 0) + (n || 1); };
     // hook de grabación del flujo de eventos del motor
     await page.evaluate(() => { const IS = window.IS; const op = IS.Game.prototype.play; window.__ev = []; IS.Game.prototype.play = function () { const it = op.call(this); const self = this; window.__G = self; return { next(a) { const r = it.next(a); if (!r.done) { const v = r.value; window.__ev.push({ t: v.t, who: v.who == null ? null : v.who, text: v.text, prompt: v.prompt, kind: v.kind, n: v.options ? v.options.length : 0, ctl: v.who != null ? self.mats[v.who].controlledBy : null, priv: v.meta && v.meta.private != null ? v.meta.private : null, privCtl: v.meta && v.meta.private != null ? self.mats[v.meta.private].controlledBy : null, cmd: self.commanderSeat ? self.commanderSeat() : 0, aiSeats: self.players.map(p => p.ai) }); } return r; } }; }; });
     await page.selectOption('#np', String(nPl)); await page.evaluate(([nPl, nHum]) => { document.querySelectorAll('#seats select').forEach((s, i) => { s.value = i < nHum ? 'h' : 'a'; }); }, [nPl, nHum]);
-    await page.fill('#seed', String(seed)); await page.click('#go');
+    await page.evaluate(() => { const d = document.querySelector('.adv'); if (d) d.open = true; }); await page.fill('#seed', String(seed)); await page.click('#go');
     const run = async (limit, state) => page.evaluate(([limit, seed, state]) => {
       let a = (seed + (state || 0)) | 0; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       const shown = []; let steps = 0; const q = s => document.querySelector(s);

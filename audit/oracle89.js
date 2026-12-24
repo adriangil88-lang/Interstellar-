@@ -21,7 +21,7 @@ const strip = t => (t || '').replace(/\s+/g, ' ').trim();
     const nPl = [2, 3, 1, 4, 3, 6][k % 6]; const nHum = Math.min(nPl, [1, 2, 1, 2, 3, 1][k % 6]); const ctx = await br.newContext({ viewport: { width: 390, height: 844 } }); const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.goto(URL); await page.waitForSelector('#go');
     await page.evaluate(() => { const IS = window.IS; const op = IS.Game.prototype.play; IS.Game.prototype.play = function () { window.__G = this; return op.call(this); }; });
-    await page.selectOption('#np', String(nPl)); await page.evaluate(nH => { document.querySelectorAll('#seats select').forEach((s, i) => { s.value = i < nH ? 'h' : 'a'; }); }, nHum); await page.fill('#seed', String(8900 + k * 29)); await page.click('#go');
+    await page.selectOption('#np', String(nPl)); await page.evaluate(nH => { document.querySelectorAll('#seats select').forEach((s, i) => { s.value = i < nH ? 'h' : 'a'; }); }, nHum); await page.evaluate(() => { const d = document.querySelector('.adv'); if (d) d.open = true; }); await page.fill('#seed', String(8900 + k * 29)); await page.click('#go');
     for (let round = 0; round < 12; round++) {
       // avanzar ~35 peticiones
       await page.evaluate(([round, seed]) => { let a = (seed * 7 + round) | 0; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; const q = s => document.querySelector(s);

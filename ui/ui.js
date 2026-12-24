@@ -41,14 +41,15 @@ function setupScreen(msg) {
   const d = el('div', 'setup');
   let saved = store.get('interstellar_save'); if (saved && !parseSave(saved)) { store.del('interstellar_save'); saved = null; msg = msg || 'La partida guardada estaba dañada y se ha descartado.'; }
   const lr = new IS.Learner();
-  d.innerHTML = `<h1>INTERSTELLAR</h1><p class="sub">Exodus — una misión a las estrellas</p>
+  d.innerHTML = `<div class="cover">${A['cover'] ? `<img class="coverart" decoding="async" src="${A['cover']}" draggable="false">` : ''}<div class="coverfade"></div><div class="covertxt"><h1>INTERSTELLAR</h1><p class="sub">Exodus — una misión a las estrellas</p></div></div>
   <label>Jugadores (1–6)<select id="np">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === 2 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
   <div id="seats"></div>
-  <label>Semilla (opcional)<input id="seed" type="number" placeholder="aleatoria"></label>
   <button id="go" class="big">Empezar partida</button>
   ${saved ? '<button id="cont" class="big alt">Continuar partida guardada</button>' : ''}
+  <details class="adv"><summary>Opciones avanzadas</summary>
+  <label>Semilla (opcional)<input id="seed" type="number" placeholder="aleatoria"></label>
   <div class="ai"><b>IA adaptativa</b><br>Partidas aprendidas: <span id="ng">${lr.games}</span> · rasgos: ${Object.keys(lr.w).length}<br>
-  <button id="train">Entrenar IA (10 partidas de autojuego)</button> <button id="reset">Borrar aprendizaje</button><div id="tp"></div></div>
+  <button id="train">Entrenar IA (10 partidas de autojuego)</button> <button id="reset">Borrar aprendizaje</button><div id="tp"></div></div></details>
   <p class="warn">${msg ? msg + '<br>' : ''}${DATA && window.INTERSTELLAR_CHITS && window.INTERSTELLAR_CHITS.placeholder ? '⚠ Las fichas de planeta son PROVISIONALES (faltan sus datos reales).' : ''}</p>`;
   document.body.appendChild(d);
   const seats = () => { const n = +$('#np').value; $('#seats').innerHTML = Array.from({ length: n }, (_, i) => `<label>Asiento ${i + 1}<select data-s="${i}"><option value="h">Humano</option><option value="a" ${i > 0 ? 'selected' : ''}>IA</option></select></label>`).join(''); };
@@ -271,5 +272,18 @@ function renderSheet() {
   if (hasNode && tab !== 'map') { tab = 'map'; render(); }
 }
 window.IS_UI = { probe: () => ({ view: { x: view.x, y: view.y, s: view.s }, tab, req: REQ ? { t: REQ.t, kind: REQ.kind, n: REQ.options ? REQ.options.length : 0, options: REQ.options || null } : null }), close: closeModal, menu: () => { G = null; mapInit = false; mapImg = null; setupScreen(); } };
-window.addEventListener('load', () => { setupScreen(); });
+window.addEventListener('load', () => { setupScreen(); registerSW(); });
+// Actualización automática (GitHub Pages): service worker versionado + aviso «Hay una versión nueva»
+function registerSW() {
+  try {
+    if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+    const showBanner = reg => { if (document.getElementById('updbar')) return; const b = document.createElement('div'); b.id = 'updbar'; b.innerHTML = 'Hay una versión nueva <button id="updbtn">Actualizar</button>'; document.documentElement.appendChild(b); document.getElementById('updbtn').onclick = () => { if (reg.waiting) reg.waiting.postMessage('SKIP_WAITING'); else location.reload(); }; };
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      if (reg.waiting && navigator.serviceWorker.controller) showBanner(reg);
+      reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showBanner(reg); }); });
+      setInterval(() => reg.update().catch(() => { }), 60000);
+    }).catch(() => { });
+    let rl = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (rl) return; rl = true; location.reload(); });
+  } catch (e) { }
+}
 })();

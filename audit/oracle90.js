@@ -23,7 +23,7 @@ const installPatch = (page, k) => page.evaluate(k => { window.__stack = k % 2 ==
     const ctx = await br.newContext({ viewport: { width: 390, height: 844 } }); const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
     await page.goto(URL); await page.waitForSelector('#go');
     await installPatch(page, k);
-    await page.selectOption('#np', '2'); await page.evaluate(() => { document.querySelectorAll('#seats select').forEach((s, i) => { s.value = i === 0 ? 'h' : 'a'; }); }); await page.fill('#seed', String(9000 + k * 41)); await page.click('#go');
+    await page.selectOption('#np', '2'); await page.evaluate(() => { document.querySelectorAll('#seats select').forEach((s, i) => { s.value = i === 0 ? 'h' : 'a'; }); }); await page.evaluate(() => { const d = document.querySelector('.adv'); if (d) d.open = true; }); await page.fill('#seed', String(9000 + k * 41)); await page.click('#go');
     let tested = 0, ended = false, m7 = false;
     for (let round = 0; round < 60 && tested < 5 && !ended; round++) {
       const st = await page.evaluate(round => { let a = (round * 977 + 5) | 0; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; const q = s => document.querySelector(s);
