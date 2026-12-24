@@ -500,3 +500,8 @@ Límites nuevos: `foolSuccess` y `researchedThisDozyear` son contadores sin lect
 - Cubre: [E2] Prospect (sin Nuggets no se completa; con uno solo no se pregunta; con varios elige el jugador), Decantar (un solo embrión sin pregunta; varios eligen), [F4] endMarriage (devuelve el anillo, sin anillo o ideología desconocida no falla).
 - Mutaciones dirigidas: 8 de 8 detectadas. Sin defectos del motor.
 - Límites restantes: reloj anti-estancamiento, `foolSuccess`, asientos de respaldo, `isototal`, bucle 12, `Math.min(eff,6)`, Éxtasis de exogamia (`stress>0` equivalente), etiquetas, guardas de módulo (cabecera del oráculo 125).
+
+## Oráculo 126 y 127 (barrido 23: 280/300, 93 %)
+- **126** (33 comprobaciones): reloj anti-estancamiento de `play()` (phases1:104–134) y huella `stalemateKey`: fin a Dozyear 13 con huella constante, nunca con Ideología Despierta, ampliación a 21 y 41/61/70 con huella estructural; la huella reacciona a carga, combustible, velocidad, proa, estrés, comandante, medallones, cosmos, edad y posición de Cyborgs. 28 mutaciones dirigidas detectadas. Deja de ser límite declarado.
+- **127** (26 comprobaciones): medallas de comando/isobanker, `assignmentOf` (null), Decantar (ISJ09) descarta la Workcell del hueco de forma involuntaria (B6e). 4/5 mutaciones dirigidas detectadas; la restante (phases1:22 `>=0`→`>0`) es equivalente por la reclamación posterior.
+- Supervivientes del barrido sin regla propia (etiquetas, guardas de módulo, shuffle i>0, `card.shape &&`, `freed.indexOf`, roca `awake&&!out.has`): declarados equivalentes en la cabecera del oráculo 127. Fallo intermitente del oráculo 90 (UI/Chrome) sigue sin resolver.
