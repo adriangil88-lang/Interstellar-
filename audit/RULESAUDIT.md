@@ -478,3 +478,9 @@ Límites nuevos: `foolSuccess` y `researchedThisDozyear` son contadores sin lect
 - Cubre: [E1d] Neutrones (descarte no voluntario de las sensibles), tarea Decantar (Avatar, embriones, Blueprint Jars, ranura libre), wisdomOf con y sin Cyborg despierto.
 - Mutaciones dirigidas: 9 de 9 detectadas (dos provocan caída del motor, también cuentan). Sin defectos del motor.
 - Límites: `foolSuccess`, `posthumanIdeo`, `dryMass` duplicado, etiquetas, `Math.min(8,edad)`, `Math.min(eff,6)`, `isototal`, SEATS, reloj anti-estancamiento, `decelNow`, `impactDone` y los de 111–120.
+
+## Oráculos 122 y 123 (cobertura de límites + barrido nº 20, semilla 1259921)
+- Barrido 20: 300 mutantes contra 47–121: 273 muertos (91 %), 27 supervivientes. Orden del usuario: cubrir los límites declarados siempre que tengan regla o salida observable.
+- `audit/oracle122.js` (153 comprobaciones): combustible inicial de la combinada (220/130/80 → 190/112/65), matrimonio concertado (divorcio forzoso, casar, divorcio automático F4c), Posthumano (hueco liberado / cualquier ranura / sin ranura posible), mundos colonizados de la puntuación final (Llegada + Pods de Adán/Eva aterrizados en planeta habitable; parámetro Posthumano/Hermafrodita), destinos del Pod, `worldInfo` del aterrizaje del Pod. Mutaciones dirigidas detectadas; sobreviven solo las equivalentes de `freed` (phases2:319).
+- `audit/oracle123.js` (88 comprobaciones): Aumento de Melma de la combinada (C8e), `hasEngine`, `taskPossible` con coste 0 sin baterías, ISW08 propias/ajenas. 7 de 7 mutaciones dirigidas detectadas.
+- Límites que quedan (todos justificados en la cabecera del oráculo 123): código muerto o redundante (`canReceiveResearch`, `|| true`, `freed`, `sl=-1`), etiquetas de texto, reloj anti-estancamiento, guardas de módulo, `shuffle` Fisher–Yates `i>=0`, empate X/O.
