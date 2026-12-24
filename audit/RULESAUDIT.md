@@ -460,3 +460,9 @@ Límites nuevos: `foolSuccess` y `researchedThisDozyear` son contadores sin lect
 - Cubre: [C8k] Posthumano promocional como Comandante inicial, [I4a] starsAhead (≤4 espacios, sin volver atrás), [I4b] grupos de voluntarios del Pod, [ISB07] Nuggets de proa y otras plancias, [D5j] Sbirciata sin duplicar espectadores, [I7] Fryby con carga justa, muerte de Cyborg recién nacido.
 - Mutaciones dirigidas: 9 de 10 detectadas; `d >= 0` en starsAhead es equivalente (la búsqueda empieza en d=1). Sin defectos del motor.
 - Límites: roca C1/C3 `awake && !out.has` (equivalente), `&& true` de gooDie, `useReqMet`, filtro `pool` del Pod, textos/etiquetas, SEATS, `Math.min(eff,6)`, clave anti-estancamiento, Adán/Eva y los de 111–117.
+
+## Oráculo 119 (barrido de mutación nº 17, semilla 2718281)
+- 300 mutantes contra los oráculos 47–118: 276 muertos (92 %), 24 supervivientes. `audit/oracle119.js`: 74 comprobaciones, 0 fallos.
+- Cubre: [F3] empate de votos (menor Número de Orden de Pulso, con y sin varios Cyborgs, en ambos órdenes de asientos), [E4c] rescate del Comandante (se ofrece, salva o muere), shortestPath.
+- Mutaciones dirigidas: 9 de 10 detectadas; `rescued=false` es equivalente (s.cyb ya es null tras rescatar). Sin defectos del motor.
+- Límites: empate X/O `nx>no`, `uid=1`, BFS `&&`→`||`, etiquetas, `Math.min(eff,6)`, SEATS, `isototal`, divorcio forzoso, `freed`, reloj anti-estancamiento, Adán/Eva, bucle 15 y los de 111–118.
