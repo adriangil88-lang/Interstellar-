@@ -466,3 +466,9 @@ Límites nuevos: `foolSuccess` y `researchedThisDozyear` son contadores sin lect
 - Cubre: [F3] empate de votos (menor Número de Orden de Pulso, con y sin varios Cyborgs, en ambos órdenes de asientos), [E4c] rescate del Comandante (se ofrece, salva o muere), shortestPath.
 - Mutaciones dirigidas: 9 de 10 detectadas; `rescued=false` es equivalente (s.cyb ya es null tras rescatar). Sin defectos del motor.
 - Límites: empate X/O `nx>no`, `uid=1`, BFS `&&`→`||`, etiquetas, `Math.min(eff,6)`, SEATS, `isototal`, divorcio forzoso, `freed`, reloj anti-estancamiento, Adán/Eva, bucle 15 y los de 111–118.
+
+## Oráculo 120 (barrido de mutación nº 18, semilla 1618033)
+- 300 mutantes contra los oráculos 47–119: 273 muertos (91 %), 27 supervivientes. `audit/oracle120.js`: 60 comprobaciones, 0 fallos.
+- Cubre: [H1d] dado aumentado en la tirada de Workcell (Cyborg Aumentado; Avatar solo con «ojos rojos»), [H3] la tirada de Goo exige Blueprint de esa forma.
+- Mutaciones dirigidas: 10 de 10 detectadas. Sin defectos del motor.
+- Límites: `decelNow` con `<=`, `done:true` redundante, `&& true` de gooDie, ranura -1 del Posthumano, etiquetas, `impactDone`, y los de 111–119.
