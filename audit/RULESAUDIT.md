@@ -412,3 +412,11 @@ Reglas cubiertas: Arduinna crea Goo solo con ranura + Sabiduría activa + Bluepr
 Observación (no es defecto): en la semilla 31113 (3 jugadores) mueren todos los Cyborgs en D5 del Dozyear 1; la extinción se declara al final de D4 del Dozyear 2 (`endgameCheck`), como en J1.
 
 Supervivientes que se declaran LÍMITE (equivalentes o sin regla observable), recogidos también en la cabecera del oráculo: guardas de módulo, PRNG/uid, chits provisionales, reloj anti-estancamiento, `canReceiveResearch` (`|| true`), `a < b || true`, `decelNow` ±1, asientos de respaldo (phases1:8/28/69), `impactDone` (sin lectura), Adán/Eva `rec.slots` (endgame:111/199/201), aterrizaje con Posthumano/hermafrodita (endgame:78), `seedships ||`, reinicio de `ignitedNow/decelNow`, Estrés de Dormidas `>0` (addStress recorta a 0), `endMarriage ||`, Asimilación `freed`, empate X/O en `foolhardy`.
+
+## 113 — Undécimo barrido de mutación masiva (semilla 9920417)
+
+300 mutantes aleatorios contra los oráculos 47–112 (sin 86 y 88–91): 274 muertos, 26 supervivientes (91 %). Los que tienen regla del libro se cierran en `audit/oracle113.js` (120 comprobaciones en 6 partidas de 2–6 jugadores, 0 fallos). **No se encontró ningún defecto del motor.**
+
+Reglas cubiertas: tarea Jars-Pod (2 de combustible, falla sin gastar con menos); brote de Goo solo en Blueprints sin Goo y no domesticados; `plasmaRoll` devuelve si hubo resultado y la nave fantasma tira dos veces; el Posthumano muerto sale del juego; ISB08 mata solo el Goo no domesticado; `chooseBlueprint` con/sin filtro; ISJ09 (1ª ranura libre, hasta 2 Workcells sin fichas de otros playmats a ranuras con hueco). 11 mutaciones dirigidas, 11 detectadas.
+
+Límites declarados (equivalentes o sin regla observable, también en la cabecera del oráculo): los de 111/112 más BFS `shortestPath` con `||` (mismo resultado), etiqueta de `explorerMedal`, `tokens` indefinido/array en ISJ09, F4c con `<=` (la pareja casada entre sí no se ofrece).
