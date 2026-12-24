@@ -448,3 +448,9 @@ Reglas cubiertas: nave sin ignición ni estatorreactor al inicio; votación (cad
 Reglas cubiertas: divorcio automático por ley (polycule/heterogamy/monogamy); ISW08 reorganizar Blueprints solo con ≥2; ISL01 O (devolver al Comandante a las Jars abre elección); `awakeCyborg` con recién nacido; ISE05 (carga−1 ≥ 1); movimiento balístico (primer paso hacia donde mira, sin dirección o mirando atrás decide el Comandante); el Posthumano no envejece ni tira dado en D6. 10 mutaciones dirigidas, 10 detectadas.
 
 Límites nuevos: `foolSuccess` y `researchedThisDozyear` son contadores sin lectura; Stadium con estrés 1; `Math.min(8, edad)`; texto de «Desierto». Resto como en 111–115.
+
+## Oráculo 117 (barrido de mutación nº 15, semilla 1414213)
+- 300 mutantes contra los oráculos 47–116: 271 muertos (90 %), 28 supervivientes. `audit/oracle117.js`: 111 comprobaciones, 0 fallos.
+- Cubre: [C8a] partida combinada (asiento↔plancia de color, reparto total, Comandante inicial), [D4a] reinicio de ignición/zepelines, matar a un Cyborg ya muerto o inexistente, [D5j] Chorro Amat, [E1c] liberar celda de mantenimiento (Blueprint/Escudo), [G1d] descarte no voluntario al investigar, [ISJ09] máximo 2 Workcells.
+- Mutaciones dirigidas: 11 de 11 detectadas. Sin defectos del motor.
+- Límites (equivalentes o sin regla observable): `isototal` con `<=` (220/130/80 no coinciden con pasos de la pista), ISL03 `stress>0` (addStress recorta a 0), Posthumano `cand.length>1` vs `>=1`, nombre del mundo de llegada (texto), más los límites de 111–116.
