@@ -420,3 +420,11 @@ Supervivientes que se declaran LÍMITE (equivalentes o sin regla observable), re
 Reglas cubiertas: tarea Jars-Pod (2 de combustible, falla sin gastar con menos); brote de Goo solo en Blueprints sin Goo y no domesticados; `plasmaRoll` devuelve si hubo resultado y la nave fantasma tira dos veces; el Posthumano muerto sale del juego; ISB08 mata solo el Goo no domesticado; `chooseBlueprint` con/sin filtro; ISJ09 (1ª ranura libre, hasta 2 Workcells sin fichas de otros playmats a ranuras con hueco). 11 mutaciones dirigidas, 11 detectadas.
 
 Límites declarados (equivalentes o sin regla observable, también en la cabecera del oráculo): los de 111/112 más BFS `shortestPath` con `||` (mismo resultado), etiqueta de `explorerMedal`, `tokens` indefinido/array en ISJ09, F4c con `<=` (la pareja casada entre sí no se ofrece).
+
+## 114 — Duodécimo barrido de mutación masiva (semilla 3141592)
+
+300 mutantes aleatorios contra los oráculos 47–113 (sin 86 y 88–91): 260 muertos, 40 supervivientes (87 %). Los que tienen regla del libro se cierran en `audit/oracle114.js` (155 comprobaciones, 0 fallos). **No se encontró ningún defecto del motor.**
+
+Reglas cubiertas: ranura derecha busted al inicio; Rayo de plasma C1 (azar entre Blueprints y Escudos, Escudo erosionado, +1 Nugget); Jettison (con ≥2 piezas, Escudo sin erosión, Blueprint por jettison); Medallones de Inseminación (máx. 4, elige el Comandante); Fundador sin contar al Posthumano; recién nacido descarta Workcells no voluntariamente; ISE01 X; lupa desconocida. 12 mutaciones dirigidas, 12 detectadas.
+
+Límite nuevo: `ideos[].shieldBP` (core:80) es un campo sin uso. Resto de límites como en 111–113.
