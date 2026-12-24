@@ -440,3 +440,11 @@ Reglas cubiertas: nave sin ignición ni estatorreactor al inicio; votación (cad
 - Con semillas 1–60 falló en 33, 37, 39, 57 y 58, pero **repetir la misma semilla no siempre reproduce el fallo**: hay otra fuente de no determinismo (temporizadores de la interfaz).
 - Diagnóstico con el detalle ampliado: en el fallo, la última respuesta registrada no es ninguna de las opciones capturadas (`ansIdx:-1`; por ejemplo, la opción esperada era un nodo `193` y la respuesta registrada fue `"authority"`, de otra petición `bliss`). Es decir, la petición avanzó por su cuenta entre la captura y el toque; **no se ha visto una respuesta equivocada a una misma petición**. Queda sin resolver si la causa es una carrera de la prueba o un avance automático de la interfaz.
 - La comparación ahora es por valor (JSON) y el mensaje de fallo incluye `last`, `want`, `nopts`, `kind`.
+
+## 116 — Decimocuarto barrido de mutación masiva (semilla 2236067)
+
+300 mutantes aleatorios contra los oráculos 47–115 (sin 86 y 88–91): 268 muertos, 32 supervivientes (89 %). Los que tienen regla del libro se cierran en `audit/oracle116.js` (120 comprobaciones, 0 fallos). **No se encontró ningún defecto del motor.**
+
+Reglas cubiertas: divorcio automático por ley (polycule/heterogamy/monogamy); ISW08 reorganizar Blueprints solo con ≥2; ISL01 O (devolver al Comandante a las Jars abre elección); `awakeCyborg` con recién nacido; ISE05 (carga−1 ≥ 1); movimiento balístico (primer paso hacia donde mira, sin dirección o mirando atrás decide el Comandante); el Posthumano no envejece ni tira dado en D6. 10 mutaciones dirigidas, 10 detectadas.
+
+Límites nuevos: `foolSuccess` y `researchedThisDozyear` son contadores sin lectura; Stadium con estrés 1; `Math.min(8, edad)`; texto de «Desierto». Resto como en 111–115.
