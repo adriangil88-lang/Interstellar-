@@ -2303,7 +2303,7 @@ P.podLaunch = function* (ch, card, o) {
   const combos = [];
   for (let i = 0; i < cands.length; i++) { combos.push([cands[i]]); for (let j = i + 1; j < cands.length; j++) combos.push([cands[i], cands[j]]); }
   const okF = combos.filter(c => c.some(x => this.isFemale(x)));
-  const pool = (okF.length ? okF : combos).filter(c => c.length === 2 || okF.length === 0 || c.some(x => this.isFemale(x)));
+  const pool = okF.length ? okF : combos;
   const pick = yield this.ask(ch, 'podParty', 'Ingeniero Jefe: elige 1 o 2 Cyborgs voluntarios para el aterrizaje.', pool.map(c => ({ v: c.map(x => x.id), label: c.map(x => `${x.name}${x.loc === 'jar' ? ' (en Jars)' : ''}`).join(' + ') })));
   const party = pick.map(id => this.cyborgs[id]);
   for (const c of party) if (c.ideo !== ch) { const yes = yield this.askYesNo(c.ideo, 'volunteer', `${NM(c.ideo)}: ¿${c.name} se ofrece voluntario para el Pod?`); if (!yes) { yield this.announce(ch, 'Un voluntario se niega: el aterrizaje se cancela.'); return; } }
