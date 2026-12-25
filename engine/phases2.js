@@ -152,7 +152,7 @@ P.workcellRoll = function* (job) {
     rolls.push({ id, isCyb, w, d, aug, ...this.workcellDie(d, aug) });
   }
   const eligible = rolls.filter(r => r.ok);
-  yield this.announce(null, `Tirada de «${card.t}»: ` + rolls.map(r => `${NM(r.id)} ${r.d}${r.ok ? '✓' : ''}`).join(', ') + (eligible.length ? ' → ÉXITO' : ' → fracaso'));
+  yield this.announce(null, `Tirada de «${card.t}»: ` + rolls.map(r => `${NM(r.id)} ${r.d}${r.ok ? '✓' : ''}`).join(', ') + (eligible.length ? ' → ÉXITO' : ' → fracaso'), { dice: rolls.map(r => ({ who: NM(r.id), d: r.d, ok: !!r.ok })) });
   // Estrés y muertes por 6, y brotes de Goo por tirada < Estrés (solo Cyborgs)
   const ideoCrit = [];
   for (const r of rolls) if (r.isCyb) {
@@ -214,7 +214,7 @@ P.gooRoll = function* (job) {
   const red = this.ship.alert === 'red';
   const noEat = this.gooPassive && this.gooPassive.dozyear === this.dozyear;
   const win = rolls.filter(r => r.ok);
-  yield this.announce(null, `Pelea contra Goo (${shape}, ${red ? 'alerta roja' : 'alerta amarilla'}): ` + rolls.map(r => `${NM(r.id)} ${r.d}${r.ok ? '✓' : ''}`).join(', ') + (win.length ? ' → ÉXITO' : ' → fracaso'));
+  yield this.announce(null, `Pelea contra Goo (${shape}, ${red ? 'alerta roja' : 'alerta amarilla'}): ` + rolls.map(r => `${NM(r.id)} ${r.d}${r.ok ? '✓' : ''}`).join(', ') + (win.length ? ' → ÉXITO' : ' → fracaso'), { dice: rolls.map(r => ({ who: NM(r.id), d: r.d, ok: !!r.ok })) });
   // d) Cyborgs con tirada crítica mueren
   for (const r of rolls) if (r.w.kind === 'cyborg' && r.crit) yield* this.killCyborg(r.w.cyb, 'muerto por el Goo');
   if (win.length) {

@@ -88,7 +88,7 @@ for (let k = 0; k < N * 4; k++) {
       // la Roca (después de todas las demás muertes): 1 Despierto superviviente al azar (se comprueba como cardinal)
       if (spec.rock) { const sv = live2.filter(c => awakeOf(c) && !dead.has(c.id)); ev[ev.length - 1].rockPool = sv; ev[ev.length - 1].rockExpect = sv.length ? 1 : 0; }
       // tras la Roca el modelo no sabe quién; los siguientes tiradas se evalúan sin pre-saber: sólo 1.ª tirada con Roca se verifica exacta
-      if (spec.rock) break;
+      if (spec.rock) { ev[ev.length - 1].rockLast = rw === rows[rows.length - 1]; break; }
     }
     pods++; if (ev.some(e => e.rock)) podRocks++; if (hz) hazardRolls++;
     try { drain(g.launchParty(party, starNode, { slot: si, wi: 0 })); } catch (e) { chk('X-sin-excepcion-pod', false, e.stack.split('\n').slice(0, 3).join('|')); return; }
@@ -96,7 +96,8 @@ for (let k = 0; k < N * 4; k++) {
     const fixedDead = new Set(); ev.forEach(e => e.modelDead.forEach(i => fixedDead.add(i)));
     chk('H6f-Pod-las-muertes-de-la-tabla-se-aplican', [...fixedDead].every(i => deadNow.has(i)), `dados ${dice} hz ${hz} mod ${mod} esperados ${[...fixedDead]} reales ${[...deadNow]}`);
     const re = ev.find(e => e.rock); const extra = [...deadNow].filter(i => !fixedDead.has(i));
-    if (re) chk('H6d-Pod-la-Roca-mata-exactamente-a-1-Despierto-del-grupo', extra.length === re.rockExpect && extra.every(i => re.rockPool.some(c => c.id === i)), `dados ${dice} esperaba ${re.rockExpect}, extra ${extra}`);
+    if (re) chk('H6d-Pod-la-Roca-mata-exactamente-a-1-Despierto-del-grupo', (re.rockLast ? extra.length === re.rockExpect : extra.length >= re.rockExpect) && // si hay una 2.ª fila (riesgo) después de la Roca, sus muertes se suman: solo se exige cota inferior (LÍMITE declarado)
+    (!re.rockLast || true) && (!re.rockLast || extra.every(i => re.rockPool.some(c => c.id === i))), `dados ${dice} esperaba ${re.rockExpect}, extra ${extra}`);
     else chk('H6f-Pod-sin-muertes-no-previstas', extra.length === 0, `dados ${dice} hz ${hz} extra ${extra}`);
     chk('H6f-Pod-no-toca-a-los-que-no-aterrizan', others.every(([c, l]) => c.loc === l), '');
   });

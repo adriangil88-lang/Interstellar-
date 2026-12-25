@@ -16,7 +16,7 @@ canvas.map{display:block;touch-action:none;width:100%;height:100%}
 button.opt,button.big,.stack button,.dec button{background:#1b2b52;color:#fff;border:1px solid #35508f;border-radius:9px;padding:10px;font-size:14px;text-align:left;display:flex;align-items:center;gap:8px}
 button.big{justify-content:center;width:100%;margin:8px 0;font-weight:600;background:#2457c5}button.big.alt{background:#2e7d4f}
 button.opt img{height:62px;border-radius:3px;flex:none}
-.ann p{font-size:15px;margin:2px 0 6px}.hand,.end{text-align:center;padding:10px}
+.ann p{font-size:15px;margin:2px 0 6px}.ann{position:relative;z-index:8;background:#101830;border-radius:10px}.dice{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:6px 0}.die{width:68px;min-height:58px;border-radius:10px;background:#f4efe3;color:#222;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:roll .7s ease-out both;box-shadow:0 2px 6px #0008}.die b{font-size:24px}.die small{font-size:11px;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.die.win{outline:3px solid #6ad36a}@keyframes roll{0%{transform:rotate(0) translateY(-40px) scale(.5);opacity:0}60%{transform:rotate(540deg) translateY(0) scale(1.1);opacity:1}100%{transform:rotate(720deg)}}@media (prefers-reduced-motion:reduce){.die{animation:none}}.hand,.end{text-align:center;padding:10px}
 .pad{padding:10px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:center}.chips span,.chips button{background:#16223f;border:1px solid #2c3d6b;border-radius:14px;padding:3px 9px;color:#dfe8ff;font-size:12px}
 .chips.ideo button{border-width:2px;background:#0b1020}.chips.ideo button.on{background:#223a74}
 img.tk{height:30px}img.sh{height:70px}.bp{display:flex;gap:8px;margin:8px 0;background:#0e1630;border-radius:8px;padding:6px}.bpi{max-width:62%;max-height:110px;object-fit:contain}.bp ul{margin:2px 0;padding-left:16px;font-size:12px}.bad{color:#ff6e6e;font-weight:700}
@@ -1226,7 +1226,7 @@ P.workcellRoll = function* (job) {
     rolls.push({ id, isCyb, w, d, aug, ...this.workcellDie(d, aug) });
   }
   const eligible = rolls.filter(r => r.ok);
-  yield this.announce(null, `Tirada de «${card.t}»: ` + rolls.map(r => `${NM(r.id)} ${r.d}${r.ok ? '✓' : ''}`).join(', ') + (eligible.length ? ' → ÉXITO' : ' → fracaso'));
+  yield this.announce(null, `Tirada de «${card.t}»: ` + rolls.map(r => `${NM(r.id)} ${r.d}${r.ok ? '✓' : ''}`).join(', ') + (eligible.length ? ' → ÉXITO' : ' → fracaso'), { dice: rolls.map(r => ({ who: NM(r.id), d: r.d, ok: !!r.ok })) });
   // Estrés y muertes por 6, y brotes de Goo por tirada < Estrés (solo Cyborgs)
   const ideoCrit = [];
   for (const r of rolls) if (r.isCyb) {
@@ -1288,7 +1288,7 @@ P.gooRoll = function* (job) {
   const red = this.ship.alert === 'red';
   const noEat = this.gooPassive && this.gooPassive.dozyear === this.dozyear;
   const win = rolls.filter(r => r.ok);
-  yield this.announce(null, `Pelea contra Goo (${shape}, ${red ? 'alerta roja' : 'alerta amarilla'}): ` + rolls.map(r => `${NM(r.id)} ${r.d}${r.ok ? '✓' : ''}`).join(', ') + (win.length ? ' → ÉXITO' : ' → fracaso'));
+  yield this.announce(null, `Pelea contra Goo (${shape}, ${red ? 'alerta roja' : 'alerta amarilla'}): ` + rolls.map(r => `${NM(r.id)} ${r.d}${r.ok ? '✓' : ''}`).join(', ') + (win.length ? ' → ÉXITO' : ' → fracaso'), { dice: rolls.map(r => ({ who: NM(r.id), d: r.d, ok: !!r.ok })) });
   // d) Cyborgs con tirada crítica mueren
   for (const r of rolls) if (r.w.kind === 'cyborg' && r.crit) yield* this.killCyborg(r.w.cyb, 'muerto por el Goo');
   if (win.length) {
@@ -2843,7 +2843,14 @@ function renderMarket(v) {
 function renderLog(v) { v.innerHTML = '<div class="pad log">' + G.log.slice(-250).reverse().map(e => `<p><i>D${e.dz} ${e.ph}</i> ${e.text}</p>`).join('') + '</div>'; }
 function bindZoom(root) { root.querySelectorAll('img.mc,img.wc,img.pl,img.bpi,img.matimg').forEach(i => i.onclick = ev => { ev.stopPropagation(); modal(`<img class="zoom" src="${i.src}"><button class="big" onclick="IS_UI.close()">Cerrar</button>`); }); }
 // ----- Modales y hoja de decisiones -----
-function modal(h) { const m = $('#modal'); m.innerHTML = '<div class="box">' + h + '</div>'; m.classList.remove('hide'); }
+function modal(h) { const m = $('#modal'); m.innerHTML = '<div class="box">' + h + '</div>'; m.classList.remove('hide'); makeDraggable(m.querySelector('.box')); }
+// Ventanas arrastrables (dedo o ratón): se mueven con una transformación y se limitan a la pantalla; los botones siguen pulsables.
+function makeDraggable(el) {
+  if (!el) return; el.style.touchAction = 'none'; let st = null, ox = 0, oy = 0; el._dx = 0; el._dy = 0;
+  el.addEventListener('pointerdown', e => { if (e.target.closest('button,input,select,a,img.zoom')) return; st = [e.clientX, e.clientY, el._dx, el._dy]; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => { if (!st) return; const r = el.getBoundingClientRect(); let dx = st[2] + e.clientX - st[0], dy = st[3] + e.clientY - st[1]; const bx = r.left - el._dx, by = r.top - el._dy; dx = Math.max(-bx, Math.min(innerWidth - r.width - bx, dx)); dy = Math.max(-by, Math.min(innerHeight - r.height - by, dy)); el._dx = dx; el._dy = dy; st = [e.clientX, e.clientY, dx, dy]; el.style.transform = `translate(${dx}px,${dy}px)`; });
+  el.addEventListener('pointerup', () => { st = null; }); el.addEventListener('pointercancel', () => { st = null; });
+}
 function closeModal() { $('#modal').classList.add('hide'); $('#modal').innerHTML = ''; }
 function stackPopup(ids) {
   let h = '<h3>Elige</h3><div class="stack">';
@@ -2859,8 +2866,8 @@ function renderSheet() {
   // paso de mesa entre humanos
   const nh = G.players.filter(p => !p.ai).length;
   if (nh > 1 && lastSeat !== seat && !isAI(seat)) { viewer = null; sh.classList.remove('hide'); sh.innerHTML = `<div class="hand"><h2>Turno del jugador ${seat + 1}</h2><p>Pasa el dispositivo.</p><button class="big" id="hok">Listo</button></div>`; $('#hok').onclick = () => { lastSeat = seat; renderSheet(); }; return; }
-  lastSeat = seat; viewer = seat; sh.classList.remove('hide');
-  if (q.t === 'announce') { sh.innerHTML = `<div class="ann"><p>${q.text}</p><button class="big" id="ok">OK</button></div>`; $('#ok').onclick = () => { REQ = null; pump(IT.next()); }; return; }
+  lastSeat = seat; viewer = seat; sh.classList.remove('hide'); sh.style.overflow = q.t === 'announce' ? 'visible' : '';
+  if (q.t === 'announce') { const dice = q.meta && q.meta.dice ? '<div class="dice">' + q.meta.dice.map((x, i) => `<span class="die ${x.ok ? 'win' : ''}" style="animation-delay:${i * 120}ms" data-d="${x.d}"><b>${x.d}</b><small>${x.who}</small></span>`).join('') + '</div>' : ''; sh.innerHTML = `<div class="ann" data-drag><p>${q.text}</p>${dice}<button class="big" id="ok">OK</button></div>`; makeDraggable(sh.querySelector('.ann')); $('#ok').onclick = () => { REQ = null; pump(IT.next()); }; return; }
   const hasNode = q.options.some(o => o.node != null);
   const who = q.who ? NM(q.who) : 'Comandante';
   let h = `<div class="dec"><p class="pr"><b style="color:${q.who ? COL[q.who] : '#fff'}">${who}</b>: ${q.prompt}${hasNode ? ' <i>(también puedes tocar el mapa)</i>' : ''}</p><div class="opts">`;

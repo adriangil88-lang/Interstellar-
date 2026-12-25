@@ -245,7 +245,14 @@ function renderMarket(v) {
 function renderLog(v) { v.innerHTML = '<div class="pad log">' + G.log.slice(-250).reverse().map(e => `<p><i>D${e.dz} ${e.ph}</i> ${e.text}</p>`).join('') + '</div>'; }
 function bindZoom(root) { root.querySelectorAll('img.mc,img.wc,img.pl,img.bpi,img.matimg').forEach(i => i.onclick = ev => { ev.stopPropagation(); modal(`<img class="zoom" src="${i.src}"><button class="big" onclick="IS_UI.close()">Cerrar</button>`); }); }
 // ----- Modales y hoja de decisiones -----
-function modal(h) { const m = $('#modal'); m.innerHTML = '<div class="box">' + h + '</div>'; m.classList.remove('hide'); }
+function modal(h) { const m = $('#modal'); m.innerHTML = '<div class="box">' + h + '</div>'; m.classList.remove('hide'); makeDraggable(m.querySelector('.box')); }
+// Ventanas arrastrables (dedo o ratón): se mueven con una transformación y se limitan a la pantalla; los botones siguen pulsables.
+function makeDraggable(el) {
+  if (!el) return; el.style.touchAction = 'none'; let st = null, ox = 0, oy = 0; el._dx = 0; el._dy = 0;
+  el.addEventListener('pointerdown', e => { if (e.target.closest('button,input,select,a,img.zoom')) return; st = [e.clientX, e.clientY, el._dx, el._dy]; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => { if (!st) return; const r = el.getBoundingClientRect(); let dx = st[2] + e.clientX - st[0], dy = st[3] + e.clientY - st[1]; const bx = r.left - el._dx, by = r.top - el._dy; dx = Math.max(-bx, Math.min(innerWidth - r.width - bx, dx)); dy = Math.max(-by, Math.min(innerHeight - r.height - by, dy)); el._dx = dx; el._dy = dy; st = [e.clientX, e.clientY, dx, dy]; el.style.transform = `translate(${dx}px,${dy}px)`; });
+  el.addEventListener('pointerup', () => { st = null; }); el.addEventListener('pointercancel', () => { st = null; });
+}
 function closeModal() { $('#modal').classList.add('hide'); $('#modal').innerHTML = ''; }
 function stackPopup(ids) {
   let h = '<h3>Elige</h3><div class="stack">';
@@ -261,8 +268,8 @@ function renderSheet() {
   // paso de mesa entre humanos
   const nh = G.players.filter(p => !p.ai).length;
   if (nh > 1 && lastSeat !== seat && !isAI(seat)) { viewer = null; sh.classList.remove('hide'); sh.innerHTML = `<div class="hand"><h2>Turno del jugador ${seat + 1}</h2><p>Pasa el dispositivo.</p><button class="big" id="hok">Listo</button></div>`; $('#hok').onclick = () => { lastSeat = seat; renderSheet(); }; return; }
-  lastSeat = seat; viewer = seat; sh.classList.remove('hide');
-  if (q.t === 'announce') { sh.innerHTML = `<div class="ann"><p>${q.text}</p><button class="big" id="ok">OK</button></div>`; $('#ok').onclick = () => { REQ = null; pump(IT.next()); }; return; }
+  lastSeat = seat; viewer = seat; sh.classList.remove('hide'); sh.style.overflow = q.t === 'announce' ? 'visible' : '';
+  if (q.t === 'announce') { const dice = q.meta && q.meta.dice ? '<div class="dice">' + q.meta.dice.map((x, i) => `<span class="die ${x.ok ? 'win' : ''}" style="animation-delay:${i * 120}ms" data-d="${x.d}"><b>${x.d}</b><small>${x.who}</small></span>`).join('') + '</div>' : ''; sh.innerHTML = `<div class="ann" data-drag><p>${q.text}</p>${dice}<button class="big" id="ok">OK</button></div>`; makeDraggable(sh.querySelector('.ann')); $('#ok').onclick = () => { REQ = null; pump(IT.next()); }; return; }
   const hasNode = q.options.some(o => o.node != null);
   const who = q.who ? NM(q.who) : 'Comandante';
   let h = `<div class="dec"><p class="pr"><b style="color:${q.who ? COL[q.who] : '#fff'}">${who}</b>: ${q.prompt}${hasNode ? ' <i>(también puedes tocar el mapa)</i>' : ''}</p><div class="opts">`;

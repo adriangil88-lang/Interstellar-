@@ -1,0 +1,15 @@
+{
+  "_doc": "Política de clasificación de las frases del reglamento (Interstellar). Lo que no sea no_normativa y no tenga prueba que lo vigile es «hueco». Las razones se declaran aquí y el oráculo audit_indice_reglas.js las comprueba.",
+  "no_normativa_secciones": {
+    "-": "portada, índice y títulos",
+    "A1": "panorámica narrativa (no fija reglas)",
+    "A2": "escala física del juego: justificación científica de constantes que las reglas de D/E/H/I fijan por su cuenta (12 años por Dozyear, 400 t, velocidad máxima…) y vigilan los oráculos de esos apartados",
+    "A4": "consejos estratégicos y notas de diseño del autor",
+    "B1": "lista de componentes y cantidades (inventario, no reglas de juego)",
+    "B5": "descripción física de los dados",
+    "K1": "ejemplo de partida (ilustra reglas ya cubiertas en sus apartados)", "K2": "ejemplo de partida", "K3": "ejemplo de partida", "K4": "ejemplo de partida", "K5": "ejemplo de partida", "K6": "ejemplo de partida", "K7": "ejemplo de partida", "K8": "ejemplo de partida", "K9": "ejemplo de partida", "K10": "ejemplo de partida"
+  },
+  "no_normativa_patrones": [
+    "^Esempio\\b", "^Ad esempio\\b", "^Per esempio\\b", "^Nota\\b", "^NOTA\\b", "^Design Note", "^Nota di design", "^\\(Esempio", "^Esempi\\b"
+  ]
+}
